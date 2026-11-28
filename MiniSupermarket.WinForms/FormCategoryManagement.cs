@@ -17,6 +17,12 @@ namespace MiniSupermarket.WinForms
             InitializeComponent();
         }
 
+        private void btnCustomers_Click(object? sender, EventArgs e)
+        {
+            using var customerForm = new FormCustomerManagement();
+            customerForm.ShowDialog(this);
+        }
+
         // Sự kiện Form vừa bật lên: Tự động tải dữ liệu từ API lên bảng
         private async void FormCategoryManagement_Load(object sender, EventArgs e)
         {
