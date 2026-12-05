@@ -4,10 +4,6 @@ namespace MiniSupermarket.WinForms;
 
 public partial class FormCustomerManagement : Form
 {
-    private static readonly HttpClient Client = new()
-    {
-        BaseAddress = new Uri("https://localhost:7213/api/")
-    };
 
     private bool _busy;
 
@@ -19,6 +15,8 @@ public partial class FormCustomerManagement : Form
 
     private async void FormCustomerManagement_Load(object? sender, EventArgs e)
     {
+        Text = $"Quản lý khách hàng - Quyền hiện tại: {SessionManager.CurrentRole}";
+        btnDelete.Enabled = SessionManager.CurrentRole == "Admin";
         await RunAsync(() => LoadCustomersAsync());
     }
 
@@ -41,7 +39,7 @@ public partial class FormCustomerManagement : Form
         string url = string.IsNullOrEmpty(keyword)
             ? "customers"
             : $"customers/search?keyword={Uri.EscapeDataString(keyword)}";
-        dgvCustomers.DataSource = await Client.GetFromJsonAsync<List<CustomerDto>>(url);
+        dgvCustomers.DataSource = await ApiClientService.Client.GetFromJsonAsync<List<CustomerDto>>(url);
         dgvCustomers.ClearSelection();
         txtCustomerId.Clear();
     }
@@ -106,8 +104,8 @@ public partial class FormCustomerManagement : Form
             MembershipRank = cboMembershipRank.Text
         };
         using var response = id.HasValue
-            ? await Client.PutAsJsonAsync($"customers/{id}", customer)
-            : await Client.PostAsJsonAsync("customers", customer);
+            ? await ApiClientService.Client.PutAsJsonAsync($"customers/{id}", customer)
+            : await ApiClientService.Client.PostAsJsonAsync("customers", customer);
         await FinishMutationAsync(response, id.HasValue ? "Đã cập nhật khách hàng." : "Đã thêm khách hàng.");
     }
 
@@ -127,7 +125,7 @@ public partial class FormCustomerManagement : Form
                 return;
             }
 
-            using var response = await Client.DeleteAsync($"customers/{id}");
+            using var response = await ApiClientService.Client.DeleteAsync($"customers/{id}");
             await FinishMutationAsync(response, "Đã xóa khách hàng.");
         });
     }

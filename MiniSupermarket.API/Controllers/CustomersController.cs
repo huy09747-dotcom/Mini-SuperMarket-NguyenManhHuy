@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MiniSupermarket.API.Models;
 
 namespace MiniSupermarket.API.Controllers;
 
+[Authorize(Roles = "Admin,Cashier")]
 [ApiController]
 [Route("api/[controller]")]
 public class CustomersController : ControllerBase
@@ -105,6 +107,7 @@ public class CustomersController : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public IActionResult Delete(int id)
     {

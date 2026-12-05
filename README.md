@@ -7,15 +7,15 @@
 
 ## 🏗️ 1. Mô hình Kiến trúc Hệ thống (Client - Server)
 Dự án được tổ chức theo mô hình phân tầng chuẩn mực gồm 2 project độc lập trong cùng một Solution:
-* **`MiniSupermarket.API` (Backend):** Dự án ASP.NET Core Web API (.NET 8.0) chịu trách nhiệm quản lý dữ liệu, xử lý nghiệp vụ và cung cấp các RESTful API chuẩn hóa (GET, POST, PUT, DELETE, Search).
-* **`MiniSupermarket.WinForms` (Frontend Client):** Ứng dụng Windows Forms (.NET 8.0) đóng vai trò giao diện quản lý tại quầy, sử dụng `HttpClient` và `System.Net.Http.Json` để giao tiếp với Web API và hiển thị dữ liệu trực quan lên `DataGridView`.
+* **`MiniSupermarket.API` (Backend):** Dự án ASP.NET Core Web API (.NET 9.0) chịu trách nhiệm quản lý dữ liệu, xử lý nghiệp vụ và cung cấp các RESTful API chuẩn hóa (GET, POST, PUT, DELETE, Search).
+* **`MiniSupermarket.WinForms` (Frontend Client):** Ứng dụng Windows Forms (.NET 9.0) đóng vai trò giao diện quản lý tại quầy, sử dụng `HttpClient` và `System.Net.Http.Json` để giao tiếp với Web API và hiển thị dữ liệu trực quan lên `DataGridView`.
 
 ---
 
 ## 🛠️ 2. Công nghệ & Công cụ Sử dụng
-* **Ngôn ngữ lập trình:** C# (.NET 8.0)
+* **Ngôn ngữ lập trình:** C# (.NET 9.0)
 * **Backend:** ASP.NET Core Web API, Controllers, In-Memory Data, LINQ
-* **Frontend:** Windows Forms App (.NET 8.0), `System.Net.Http.Json`
+* **Frontend:** Windows Forms App (.NET 9.0), `System.Net.Http.Json`
 * **Kiểm thử API:** Swagger UI (`Swashbuckle.AspNetCore`)
 * **Môi trường phát triển:** Visual Studio 2022 / 2026
 
@@ -53,7 +53,36 @@ Mini-SuperMarket-hotensinhvien/
    - MiniSupermarket.WinForms  **Start**
 5. Nhấn **Apply**  **OK**, sau đó nhấn **F5** để khởi chạy đồng thời Web API (Swagger UI) và giao diện WinForms.
 
-**Lưu ý:** Đảm bảo số cổng (Port) trong BaseAddress (ví dụ: [https://localhost:7123/api/](https://localhost:7123/api/)) tại FormCategoryManagement.cs và FormCustomerManagement.cs trùng khớp với cổng HTTPS đang chạy của MiniSupermarket.API.
+**Lưu ý:** Đảm bảo số cổng (Port) trong BaseAddress (ví dụ: [https://localhost:7213/api/](https://localhost:7213/api/)) tại ApiClientService.cs trùng khớp với cổng HTTPS đang chạy của MiniSupermarket.API.
+
+## Buổi 2 – Xác thực JWT và phân quyền
+
+Chạy API với profile **https** và môi trường **Development**. Khi chạy đồng thời hai project, WinForms mở FormLogin. AuthController cấp token HS256 có thời hạn 2 giờ. SessionManager lưu token và vai trò trong bộ nhớ; ApiClientService gửi Bearer token cho các thao tác danh mục và khách hàng. Trong Development, API sinh khóa ký mới mỗi lần chạy nếu chưa cấu hình JwtSettings:Secret, nên cần đăng nhập lại sau khi khởi động lại API.
+
+### Thử trên Swagger
+
+Mở https://localhost:7213/swagger. Gọi POST /api/auth/login với username và password. Hai tài khoản mẫu là admin và cashier, cùng mật khẩu 123456. Bấm **Authorize**, dán riêng giá trị token. Khi đổi vai trò hãy bấm **Logout** trong hộp Authorize rồi nhập token mới.
+
+| Thao tác | Kết quả |
+| --- | --- |
+| Chưa đăng nhập, GET /api/categories hoặc /api/customers | 401 |
+| Đăng nhập sai mật khẩu | 401 |
+| Cashier gọi GET /api/categories/staff-pos | 200 |
+| Cashier gọi GET /api/categories/admin-dashboard | 403 |
+| Admin gọi GET /api/categories/admin-dashboard | 200 |
+| Cashier gửi POST /api/customers có số điện thoại 12345 hoặc điểm âm | 400 |
+| Cashier thêm khách hợp lệ rồi gọi DELETE /api/customers/{id} với ID vừa tạo | 201 khi thêm, 403 khi xóa |
+| Admin xóa cùng ID | 204 |
+
+Dữ liệu mẫu để thêm khách thử nghiệm:
+
+```json
+{ "customerName": "Khách kiểm thử", "phoneNumber": "0901234567", "rewardPoints": 10 }
+```
+
+### Thử trên WinForms
+
+Đăng nhập cashier, thử tải, tìm, thêm, sửa danh mục rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Đóng và mở lại WinForms, đăng nhập admin, chọn khách vừa thêm rồi xóa. Để giữ dữ liệu thử trong bộ nhớ, duy trì cùng tiến trình API khi đổi tài khoản.
 
 ## 👨‍💻 5. Tác giả
 
