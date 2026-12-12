@@ -9,9 +9,35 @@ public class SupermarketDbContext(DbContextOptions<SupermarketDbContext> options
     public DbSet<Product> Products => Set<Product>();
 
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<ProductBatch> ProductBatches => Set<ProductBatch>();
+    public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Brand>().HasIndex(b => b.BrandName).IsUnique();
+        modelBuilder.Entity<Product>().HasOne<Brand>().WithMany()
+            .HasForeignKey(p => p.BrandId).OnDelete(DeleteBehavior.SetNull);
+
+        var batch = modelBuilder.Entity<ProductBatch>();
+        batch.HasKey(b => b.BatchId);
+        batch.HasIndex(b => b.BatchCode).IsUnique();
+        batch.HasOne<Product>().WithMany().HasForeignKey(b => b.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+        batch.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_ProductBatches_Dates", "[ExpiryDate] > [ManufactureDate]");
+            t.HasCheckConstraint("CK_ProductBatches_Values", "[Quantity] >= 0 AND [ImportPrice] >= 0");
+        });
+
+        var order = modelBuilder.Entity<Order>();
+        order.HasIndex(o => o.OrderNumber).IsUnique();
+        order.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId)
+            .OnDelete(DeleteBehavior.SetNull);
+        order.Property(o => o.FinalAmount).HasComputedColumnSql("[TotalAmount] - [Discount]", stored: true);
+        order.ToTable(t => t.HasCheckConstraint("CK_Orders_Discount",
+            "[Discount] >= 0 AND [Discount] <= [TotalAmount]"));
+
         var customer = modelBuilder.Entity<Customer>();
         customer.HasIndex(c => c.PhoneNumber).IsUnique();
         customer.Property(c => c.PhoneNumber).HasColumnType("varchar(15)");
