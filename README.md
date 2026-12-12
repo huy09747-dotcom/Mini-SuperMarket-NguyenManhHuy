@@ -93,8 +93,8 @@ Dữ liệu mẫu để thêm khách thử nghiệm:
 API dùng Windows Authentication với instance SQL Server **(localdb)\MSSQLLocalDB**, database **NguyenManhHuyMiniSupermarketDb**. Có thể đổi DefaultConnection trong appsettings.json khi chạy trên máy khác.
 
 1. Trong Visual Studio, chọn MiniSupermarket.API làm Startup Project. Mở Tools → NuGet Package Manager → Package Manager Console và chọn Default project là MiniSupermarket.API.
-2. Chạy **Update-Database**. Ba migration đã có trong thư mục Migrations. InitialCreateDatabase tạo Categories, Products và 5 nhóm hàng Snack & Drink. AddCustomersTable tạo Customers với 3 khách mẫu và chỉ mục duy nhất cho số điện thoại. AddSnackDrinkCategories thêm 15 nhóm hàng, nâng tổng số nhóm mẫu lên 20.
-3. Chạy API với profile https và khởi động WinForms. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
+2. Chạy **Update-Database**. Bốn migration đã có trong thư mục Migrations. InitialCreateDatabase tạo Categories, Products và 5 nhóm hàng Snack & Drink. AddCustomersTable tạo Customers với 3 khách mẫu và chỉ mục duy nhất cho số điện thoại. AddSnackDrinkCategories thêm 15 nhóm hàng, nâng tổng số nhóm mẫu lên 20. SeedSnackDrinkProducts loại 5 nhóm mẫu trống và nạp 15 sản phẩm vào 15 nhóm tương ứng. Giá bán, mã vạch và tồn kho là dữ liệu minh họa.
+3. Chạy API với profile https và khởi động WinForms. Chọn **Danh sách sản phẩm** trên màn hình nhóm hàng để xem sản phẩm, lọc theo nhóm và tải lại dữ liệu. Admin và Cashier đều xem được qua GET /api/products. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
 4. Tắt cả API và WinForms, mở lại và đăng nhập. Kiểm tra các giá trị vừa sửa, sau đó thử xóa bản ghi thử nghiệm. Cashier được xem, tìm, thêm nhóm hàng và thêm/sửa khách. Chỉ Admin được sửa, xóa nhóm hàng, sửa, xóa sản phẩm và xóa khách hàng.
 5. Trong SSMS, kết nối cùng instance với Windows Authentication và chạy các truy vấn dưới đây để đối chiếu dữ liệu đã ghi từ Swagger hoặc WinForms.
 

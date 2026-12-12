@@ -8,9 +8,23 @@ namespace MiniSupermarket.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,Cashier")]
 public class ProductsController(SupermarketDbContext db) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> GetAll(CancellationToken ct)
+    {
+        var products = await db.Products.AsNoTracking()
+            .OrderBy(p => p.CategoryId).ThenBy(p => p.ProductId)
+            .Select(p => new
+            {
+                p.ProductId, p.Barcode, p.ProductName, p.Price, p.StockQuantity,
+                p.CategoryId, p.Category!.CategoryName
+            }).ToListAsync(ct);
+        return Ok(products);
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, Product input, CancellationToken ct)
     {
@@ -43,6 +57,7 @@ public class ProductsController(SupermarketDbContext db) : ControllerBase
         }
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

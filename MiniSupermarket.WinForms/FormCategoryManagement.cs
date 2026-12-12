@@ -12,6 +12,12 @@ namespace MiniSupermarket.WinForms
             InitializeComponent();
         }
 
+        private void btnProducts_Click(object? sender, EventArgs e)
+        {
+            using var products = new FormProducts();
+            products.ShowDialog(this);
+        }
+
         private void btnCustomers_Click(object? sender, EventArgs e)
         {
             using var customerForm = new FormCustomerManagement();
@@ -24,6 +30,9 @@ namespace MiniSupermarket.WinForms
             bool canManage = SessionManager.CurrentRole == "Admin";
             btnUpdate.Enabled = canManage;
             btnDelete.Enabled = canManage;
+            WindowState = FormWindowState.Maximized;
+            dgvCategories.DataBindingComplete += (_, _) =>
+                Text = $"Snack & Drink 24h – Nhóm hàng ({dgvCategories.Rows.Count}) – {SessionManager.CurrentRole}";
             await LoadDataAsync();
         }
 
@@ -45,6 +54,7 @@ namespace MiniSupermarket.WinForms
         // Nút Tải lại dữ liệu (Refresh)
         private async void btnLoad_Click(object sender, EventArgs e)
         {
+            txtKeyword.Clear();
             await LoadDataAsync();
         }
 
@@ -132,7 +142,10 @@ namespace MiniSupermarket.WinForms
                 }
                 else
                 {
-                    MessageBox.Show("Xóa thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    string message = response.StatusCode == System.Net.HttpStatusCode.Conflict
+                        ? "Nhóm hàng đang có sản phẩm. Hãy chuyển sản phẩm sang nhóm khác trước khi xóa."
+                        : "Xóa thất bại!";
+                    MessageBox.Show(message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }

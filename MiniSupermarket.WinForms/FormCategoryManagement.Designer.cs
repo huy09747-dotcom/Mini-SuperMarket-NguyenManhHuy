@@ -38,6 +38,7 @@ namespace MiniSupermarket.WinForms
             btnDelete = new Button();
             btnSearch = new Button();
             btnCustomers = new Button();
+            btnProducts = new Button();
             dgvCategories = new DataGridView();
             lblId = new Label();
             lblCategoryName = new Label();
@@ -166,6 +167,13 @@ namespace MiniSupermarket.WinForms
             btnCustomers.Text = "Quản lý khách hàng";
             btnCustomers.UseVisualStyleBackColor = true;
             btnCustomers.Click += btnCustomers_Click;
+            btnProducts.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnProducts.Location = new Point(504, 527);
+            btnProducts.Size = new Size(193, 34);
+            btnProducts.Name = "btnProducts";
+            btnProducts.Text = "Danh sách sản phẩm";
+            btnProducts.TabIndex = 10;
+            btnProducts.Click += btnProducts_Click;
             //
             // CategoryId
             //
@@ -223,6 +231,7 @@ namespace MiniSupermarket.WinForms
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(920, 580);
             Controls.Add(btnCustomers);
+            Controls.Add(btnProducts);
             Controls.Add(lblDescription);
             Controls.Add(lblCategoryName);
             Controls.Add(lblId);
@@ -258,6 +267,7 @@ namespace MiniSupermarket.WinForms
         private Button btnDelete;
         private Button btnSearch;
         private Button btnCustomers;
+        private Button btnProducts;
         private DataGridView dgvCategories;
         private Label lblId;
         private Label lblCategoryName;
