@@ -57,6 +57,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(int id, Category input, CancellationToken ct)
     {
         var category = await db.Categories.FindAsync([id], ct);
@@ -77,6 +78,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         try
