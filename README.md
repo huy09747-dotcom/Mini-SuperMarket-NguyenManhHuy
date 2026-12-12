@@ -114,7 +114,11 @@ ORDER BY o.OrderDate;
 
 SupermarketDbContext ánh xạ sáu bảng nghiệp vụ. Mỗi sản phẩm thuộc một nhóm hàng và có thể có nhiều lô. Số lượng trong lô mẫu lấy từ tồn kho lúc tạo dữ liệu. Khi xóa sản phẩm, các lô liên quan cũng bị xóa. Khi xóa khách hàng, hóa đơn được giữ lại với CustomerId trống. SQL Server tính FinalAmount bằng TotalAmount trừ Discount. Các API danh mục và khách hàng truy vấn và lưu bất đồng bộ. API hỗ trợ PUT và DELETE /api/products/{id} cho Admin.
 
-### Tra cứu và đổi tài khoản
+### Quản lý dữ liệu và đổi tài khoản
+
+Admin có thể tải lại, lọc, thêm, sửa và xóa trên cả sáu màn hình. Cashier có thể tải lại, lọc và thêm trên cả sáu màn hình, chỉ được sửa khách hàng và bị khóa quyền xóa. API kiểm tra vai trò khi nhận yêu cầu.
+
+Trong Sản phẩm, Thương hiệu, Lô hàng và Hóa đơn, bấm **Thêm** để nhập dữ liệu hoặc chọn một dòng rồi bấm **Sửa** hay **Xóa**. Nhấn **Lưu** để ghi dữ liệu. Thêm lô sẽ cộng số lượng vào tồn kho, sửa lô điều chỉnh phần chênh lệch và xóa lô trừ số lượng của lô. Nếu nhập tồn kho bằng lô, đặt tồn ban đầu của sản phẩm mới bằng 0 để tránh tính hai lần.
 
 Từ màn hình nhóm hàng, Admin và Cashier có thể chọn **Thương hiệu** để xem số sản phẩm theo hãng, **Lô hàng** để xem hạn sử dụng và giá nhập, hoặc **Hóa đơn** để xem khách hàng và số tiền đã thanh toán. Gõ vào ô tìm kiếm để lọc danh sách, xóa từ khóa để hiện tất cả hoặc bấm **Tải lại** để đọc dữ liệu mới từ API.
 

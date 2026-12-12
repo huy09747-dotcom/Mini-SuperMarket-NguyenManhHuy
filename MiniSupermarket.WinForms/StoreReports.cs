@@ -6,15 +6,20 @@ namespace MiniSupermarket.WinForms;
 internal static class StoreReports
 {
     private record Brand(int BrandId, string BrandName, string? Description, int ProductCount);
-    private record Batch(int BatchId, string BatchCode, string ProductName, DateOnly ManufactureDate,
+    private record Batch(int BatchId, int ProductId, string BatchCode, string ProductName, DateOnly ManufactureDate,
         DateOnly ExpiryDate, int Quantity, decimal ImportPrice);
-    private record Order(string OrderNumber, DateTime OrderDate, string CustomerName, decimal TotalAmount,
+    private record Order(int OrderId, int? CustomerId, string OrderNumber, DateTime OrderDate, string CustomerName, decimal TotalAmount,
         decimal Discount, decimal FinalAmount, string PaymentMethod, string Status);
 
     public static Form Brands()
     {
         var form = new ReportForm<Brand>("Thương hiệu", "brands", "Tìm tên thương hiệu hoặc mô tả",
-            b => $"{b.BrandName} {b.Description}");
+            b => $"{b.BrandName} {b.Description}", b => b.BrandId, (editor, b) =>
+            {
+                editor.Input("brandName", "Thương hiệu", b?.BrandName, 100);
+                editor.Input("description", "Mô tả", b?.Description, 255, false);
+                return Task.CompletedTask;
+            });
         form.AddColumn(nameof(Brand.BrandId), "Mã", 60);
         form.AddColumn(nameof(Brand.BrandName), "Thương hiệu", 180);
         form.AddColumn(nameof(Brand.Description), "Mô tả", 300);
@@ -25,7 +30,15 @@ internal static class StoreReports
     public static Form Batches()
     {
         var form = new ReportForm<Batch>("Lô hàng", "productbatches", "Tìm mã lô hoặc tên sản phẩm",
-            b => $"{b.BatchCode} {b.ProductName}");
+            b => $"{b.BatchCode} {b.ProductName}", b => b.BatchId, async (editor, b) =>
+            {
+                editor.Input("batchCode", "Mã lô", b?.BatchCode, 40);
+                await editor.Lookup("product", "Sản phẩm", "products", b?.ProductId);
+                editor.Date("manufactureDate", "Ngày sản xuất", b?.ManufactureDate.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today);
+                editor.Date("expiryDate", "Hạn sử dụng", b?.ExpiryDate.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today.AddMonths(1));
+                editor.Number("quantity", "Số lượng", b?.Quantity ?? 0, true);
+                editor.Number("importPrice", "Giá nhập (đ)", b?.ImportPrice ?? 0);
+            });
         form.AddColumn(nameof(Batch.BatchCode), "Mã lô", 150);
         form.AddColumn(nameof(Batch.ProductName), "Sản phẩm", 230);
         form.AddColumn(nameof(Batch.ManufactureDate), "Ngày sản xuất", 115, "dd/MM/yyyy");
@@ -38,7 +51,16 @@ internal static class StoreReports
     public static Form Orders()
     {
         var form = new ReportForm<Order>("Hóa đơn", "orders", "Tìm mã hóa đơn hoặc khách hàng",
-            o => $"{o.OrderNumber} {o.CustomerName}");
+            o => $"{o.OrderNumber} {o.CustomerName} {o.PaymentMethod} {o.Status}", o => o.OrderId, async (editor, o) =>
+            {
+                editor.Input("orderNumber", "Mã hóa đơn", o?.OrderNumber, 40);
+                await editor.Lookup("customer", "Khách hàng", "customers", o?.CustomerId, "Khách lẻ");
+                editor.Date("orderDate", "Ngày lập", o?.OrderDate ?? DateTime.Now, true);
+                editor.Number("totalAmount", "Tổng tiền (đ)", o?.TotalAmount ?? 0);
+                editor.Number("discount", "Giảm giá (đ)", o?.Discount ?? 0);
+                editor.Choice("paymentMethod", "Thanh toán", o?.PaymentMethod ?? "Tiền mặt", "Tiền mặt", "Chuyển khoản", "Ví điện tử");
+                editor.Choice("status", "Trạng thái", o?.Status ?? "Đã thanh toán", "Đã thanh toán", "Đã hủy");
+            });
         form.AddColumn(nameof(Order.OrderNumber), "Mã hóa đơn", 135);
         form.AddColumn(nameof(Order.OrderDate), "Ngày lập", 150, "dd/MM/yyyy HH:mm");
         form.AddColumn(nameof(Order.CustomerName), "Khách hàng", 165);
@@ -51,13 +73,13 @@ internal static class StoreReports
     }
 }
 
-internal sealed class ReportForm<T> : Form
+internal class ReportForm<T> : Form where T : class
 {
     private readonly DataGridView grid = new()
     {
         Dock = DockStyle.Fill, ReadOnly = true, AutoGenerateColumns = false,
         AllowUserToAddRows = false, AllowUserToDeleteRows = false,
-        RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
         AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize
@@ -68,9 +90,21 @@ internal sealed class ReportForm<T> : Form
     private readonly Func<T, string> searchText;
     private readonly string endpoint;
     private List<T> rows = [];
+    private readonly FlowLayoutPanel toolbar = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 10) };
+    private readonly Button add = new() { Text = "Thêm", AutoSize = true };
+    private readonly Button update = new() { Text = "Sửa", AutoSize = true };
+    private readonly Button delete = new() { Text = "Xóa", AutoSize = true };
+    private readonly Func<T, int> key;
+    private readonly Func<RecordEditor, T?, Task> configure;
+    private readonly string title;
+    private bool busy;
 
-    public ReportForm(string title, string endpoint, string hint, Func<T, string> searchText)
+    public ReportForm(string title, string endpoint, string hint, Func<T, string> searchText,
+        Func<T, int> key, Func<RecordEditor, T?, Task> configure)
     {
+        this.key = key;
+        this.configure = configure;
+        this.title = title;
         this.endpoint = endpoint;
         this.searchText = searchText;
         Text = $"Snack & Drink 24h – {title} – {SessionManager.CurrentRole}";
@@ -79,14 +113,45 @@ internal sealed class ReportForm<T> : Form
         MinimumSize = new Size(620, 350);
         Padding = new Padding(14);
         search.PlaceholderText = hint;
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 10) };
-        toolbar.Controls.AddRange([search, reload, count]);
+        toolbar.Controls.AddRange([search, reload, add, update, delete, count]);
+        update.Enabled = delete.Enabled = SessionManager.CurrentRole == "Admin";
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         Controls.Add(grid);
         Controls.Add(toolbar);
         search.TextChanged += (_, _) => Filter();
-        reload.Click += async (_, _) => await LoadRowsAsync();
-        Shown += async (_, _) => await LoadRowsAsync();
+        reload.Click += async (_, _) => await RunAsync(LoadRowsAsync);
+        Shown += async (_, _) => await RunAsync(LoadRowsAsync);
+        add.Click += async (_, _) => await RunAsync(() => EditAsync(null));
+        update.Click += async (_, _) => await WithSelection(EditAsync);
+        delete.Click += async (_, _) => await WithSelection(DeleteAsync);
+        FormClosing += (_, e) => e.Cancel = busy && e.CloseReason == CloseReason.UserClosing;
+    }
+
+    private async Task WithSelection(Func<T, Task> action)
+    {
+        if (SessionManager.CurrentRole != "Admin") return;
+        if (grid.SelectedRows.Count == 1 && grid.SelectedRows[0].DataBoundItem is T row)
+            await RunAsync(() => action(row));
+        else
+            MessageBox.Show(this, "Hãy chọn một dòng trước.");
+    }
+
+    private async Task EditAsync(T? row)
+    {
+        using var editor = new RecordEditor();
+        await configure(editor, row);
+        if (editor.Edit(this, title, endpoint, row == null ? null : key(row)))
+            await LoadRowsAsync();
+    }
+
+    private async Task DeleteAsync(T row)
+    {
+        var warning = endpoint == "products" ? " Các lô hàng của sản phẩm cũng sẽ bị xóa." : "";
+        if (MessageBox.Show(this, $"Xóa {searchText(row)}?{warning}", title, MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        using var response = await ApiClientService.Client.DeleteAsync($"{endpoint}/{key(row)}");
+        await RecordEditor.CheckResponse(response);
+        await LoadRowsAsync();
     }
 
     public void AddColumn(string property, string title, int width, string format = "")
@@ -105,30 +170,46 @@ internal sealed class ReportForm<T> : Form
 
     private async Task LoadRowsAsync()
     {
-        reload.Enabled = false;
+        rows = await ApiClientService.Client.GetFromJsonAsync<List<T>>(endpoint) ?? [];
+        search.Clear();
+        OnReload(rows);
+        Filter();
+    }
+
+    protected virtual void OnReload(List<T> data) { }
+    protected virtual bool Matches(T row) => true;
+    protected void AddFilter(Control control)
+    {
+        toolbar.Controls.Add(control);
+        toolbar.Controls.SetChildIndex(control, 0);
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        toolbar.Enabled = false;
         try
         {
-            rows = await ApiClientService.Client.GetFromJsonAsync<List<T>>(endpoint) ?? [];
-            if (!IsDisposed)
-                Filter();
+            await action();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidDataException)
         {
-            if (!IsDisposed)
-                MessageBox.Show(this, $"Không tải được dữ liệu. {ex.Message}");
+            MessageBox.Show(this, ex.Message, title);
         }
         finally
         {
-            if (!IsDisposed)
-                reload.Enabled = true;
+            busy = false;
+            toolbar.Enabled = true;
         }
     }
 
-    private void Filter()
+    protected void Filter()
     {
         var keyword = search.Text.Trim();
-        var visible = rows.Where(row => searchText(row).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var visible = rows.Where(row => Matches(row) && searchText(row).Contains(keyword, StringComparison.CurrentCultureIgnoreCase)).ToList();
         grid.DataSource = visible;
+        grid.ClearSelection();
         count.Text = $"{visible.Count} / {rows.Count} dòng";
     }
 }
