@@ -8,7 +8,7 @@ public class FormLogin : Form
 
     public FormLogin()
     {
-        Text = "Đăng nhập siêu thị mini";
+        Text = "Snack & Drink 24h – Đăng nhập";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;

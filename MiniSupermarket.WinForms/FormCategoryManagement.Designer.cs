@@ -239,7 +239,7 @@ namespace MiniSupermarket.WinForms
             MinimumSize = new Size(840, 440);
             Name = "FormCategoryManagement";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Quản lý danh mục";
+            Text = "Snack & Drink 24h – Quản lý nhóm hàng";
             Load += FormCategoryManagement_Load;
             ((System.ComponentModel.ISupportInitialize)dgvCategories).EndInit();
             ResumeLayout(false);
