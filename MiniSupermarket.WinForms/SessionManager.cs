@@ -5,6 +5,12 @@ internal static class SessionManager
     public static string JwtToken { get; private set; } = "";
     public static string CurrentRole { get; private set; } = "";
 
+    public static void Clear()
+    {
+        JwtToken = string.Empty;
+        CurrentRole = string.Empty;
+    }
+
     public static void Start(string token, string role)
     {
         JwtToken = token;

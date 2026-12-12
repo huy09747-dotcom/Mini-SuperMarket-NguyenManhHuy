@@ -10,6 +10,12 @@ internal static class ApiClientService
 
     private record LoginResult(string Token, string Role);
 
+    public static void Logout()
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        SessionManager.Clear();
+    }
+
     public static async Task<bool> LoginAsync(string username, string password)
     {
         using var response = await Client.PostAsJsonAsync("auth/login", new { username, password });

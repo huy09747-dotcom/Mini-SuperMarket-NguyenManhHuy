@@ -86,7 +86,7 @@ Dữ liệu mẫu để thêm khách thử nghiệm:
 
 ### Thử trên WinForms
 
-Đăng nhập cashier, thử tải, tìm, thêm danh mục và kiểm tra nút sửa, xóa bị khóa rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Đóng và mở lại WinForms, đăng nhập admin, chọn khách vừa thêm rồi xóa. Từ Buổi 3, nhóm hàng và khách hàng được lưu trong SQL Server.
+Đăng nhập cashier, thử tải, tìm, thêm danh mục và kiểm tra nút sửa, xóa bị khóa rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Chọn **Đăng xuất**, đăng nhập admin, chọn khách vừa thêm rồi xóa. Từ Buổi 3, nhóm hàng và khách hàng được lưu trong SQL Server.
 
 ## Buổi 3 – SQL Server và EF Core Code-First
 
@@ -94,7 +94,7 @@ API dùng Windows Authentication với instance SQL Server **(localdb)\MSSQLLoca
 
 1. Trong Visual Studio, chọn MiniSupermarket.API làm Startup Project. Mở Tools → NuGet Package Manager → Package Manager Console và chọn Default project là MiniSupermarket.API.
 2. Chạy **Update-Database**. Năm migration đã có trong thư mục Migrations. InitialCreateDatabase tạo Categories, Products và 5 nhóm hàng Snack & Drink. AddCustomersTable tạo Customers với 3 khách mẫu và chỉ mục duy nhất cho số điện thoại. AddSnackDrinkCategories thêm 15 nhóm hàng, nâng tổng số nhóm mẫu lên 20. SeedSnackDrinkProducts loại 5 nhóm mẫu trống và nạp 15 sản phẩm vào 15 nhóm tương ứng. AddBrandsBatchesOrders bổ sung 15 thương hiệu, 15 lô hàng và 15 hóa đơn, đồng thời bổ sung khách hàng đến 15 dòng. Tên thương hiệu, liên hệ, giá, tồn kho và hóa đơn là dữ liệu mô phỏng.
-3. Chạy API với profile https và khởi động WinForms. Chọn **Danh sách sản phẩm** trên màn hình nhóm hàng để xem sản phẩm, lọc theo nhóm và tải lại dữ liệu. Admin và Cashier đều xem được qua GET /api/products. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
+3. Chạy API với profile https và khởi động WinForms. Chọn **Sản phẩm** trên màn hình nhóm hàng để xem sản phẩm, lọc theo nhóm và tải lại dữ liệu. Admin và Cashier đều xem được qua GET /api/products. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
 4. Tắt cả API và WinForms, mở lại và đăng nhập. Kiểm tra các giá trị vừa sửa, sau đó thử xóa bản ghi thử nghiệm. Cashier được xem, tìm, thêm nhóm hàng và thêm/sửa khách. Chỉ Admin được sửa, xóa nhóm hàng, sửa, xóa sản phẩm và xóa khách hàng.
 5. Trong SSMS, kết nối cùng instance với Windows Authentication và chạy các truy vấn dưới đây để đối chiếu dữ liệu đã ghi từ Swagger hoặc WinForms.
 
@@ -113,6 +113,12 @@ ORDER BY o.OrderDate;
 ```
 
 SupermarketDbContext ánh xạ sáu bảng nghiệp vụ. Mỗi sản phẩm thuộc một nhóm hàng và có thể có nhiều lô. Số lượng trong lô mẫu lấy từ tồn kho lúc tạo dữ liệu. Khi xóa sản phẩm, các lô liên quan cũng bị xóa. Khi xóa khách hàng, hóa đơn được giữ lại với CustomerId trống. SQL Server tính FinalAmount bằng TotalAmount trừ Discount. Các API danh mục và khách hàng truy vấn và lưu bất đồng bộ. API hỗ trợ PUT và DELETE /api/products/{id} cho Admin.
+
+### Tra cứu và đổi tài khoản
+
+Từ màn hình nhóm hàng, Admin và Cashier có thể chọn **Thương hiệu** để xem số sản phẩm theo hãng, **Lô hàng** để xem hạn sử dụng và giá nhập, hoặc **Hóa đơn** để xem khách hàng và số tiền đã thanh toán. Gõ vào ô tìm kiếm để lọc danh sách, xóa từ khóa để hiện tất cả hoặc bấm **Tải lại** để đọc dữ liệu mới từ API.
+
+Đóng cửa sổ tra cứu rồi chọn **Đăng xuất** ở màn hình nhóm hàng để xóa phiên đăng nhập trên máy và đổi tài khoản. Đóng cửa sổ chính bằng nút X để thoát ứng dụng.
 
 ## 👨‍💻 5. Tác giả
 
