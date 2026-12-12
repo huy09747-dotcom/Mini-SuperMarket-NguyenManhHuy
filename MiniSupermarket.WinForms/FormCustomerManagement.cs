@@ -15,8 +15,9 @@ public partial class FormCustomerManagement : Form
 
     private async void FormCustomerManagement_Load(object? sender, EventArgs e)
     {
-        Text = $"Quản lý khách hàng - Quyền hiện tại: {SessionManager.CurrentRole}";
+        Text = $"Snack & Drink 24h – Quản lý khách hàng – Quyền hiện tại: {SessionManager.CurrentRole}";
         btnDelete.Enabled = SessionManager.CurrentRole == "Admin";
+        btnDelete.Text = btnDelete.Enabled ? "Xóa" : "Xóa (chỉ Admin)";
         await RunAsync(() => LoadCustomersAsync());
     }
 
@@ -111,6 +112,9 @@ public partial class FormCustomerManagement : Form
 
     private async void btnDelete_Click(object? sender, EventArgs e)
     {
+        if (SessionManager.CurrentRole != "Admin")
+            return;
+
         if (!int.TryParse(txtCustomerId.Text, out int id))
         {
             MessageBox.Show(this, "Chọn khách hàng cần xóa.");

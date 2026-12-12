@@ -1,4 +1,8 @@
-# 🛒 HỆ THỐNG QUẢN LÝ SIÊU THỊ MINI (MINISUPERMARKET SYSTEM)
+# Siêu thị Mini Snack & Drink 24h
+
+**Đề tài:** Thiết kế Hệ thống Quản lý Bán lẻ ứng dụng Lập trình Bất đồng bộ trong .NET Core -- Siêu thị Mini Snack & Drink 24h.
+
+Nhân viên dùng WinForms để quản lý nhóm đồ ăn vặt, nước uống và khách hàng thành viên. Các thao tác đăng nhập, tải, tìm kiếm và cập nhật dữ liệu gọi Web API qua HTTP bằng async/await để giao diện có thể tiếp tục xử lý trong lúc chờ phản hồi.
 
 > **Môn học:** Lập trình Ứng dụng .NET Core (Mã môn: 229162)  
 > **Bài thực hành:** Buổi 1 – Xây dựng RESTful Web API (In-Memory) & Kết nối WinForms Client (CRUD)
@@ -14,7 +18,7 @@ Dự án được tổ chức theo mô hình phân tầng chuẩn mực gồm 2 
 
 ## 🛠️ 2. Công nghệ & Công cụ Sử dụng
 * **Ngôn ngữ lập trình:** C# (.NET 9.0)
-* **Backend:** ASP.NET Core Web API, Controllers, In-Memory Data, LINQ
+* **Backend:** ASP.NET Core Web API, EF Core 9, SQL Server LocalDB, LINQ
 * **Frontend:** Windows Forms App (.NET 9.0), `System.Net.Http.Json`
 * **Kiểm thử API:** Swagger UI (`Swashbuckle.AspNetCore`)
 * **Môi trường phát triển:** Visual Studio 2022 / 2026
@@ -77,12 +81,44 @@ Mở https://localhost:7213/swagger. Gọi POST /api/auth/login với username v
 Dữ liệu mẫu để thêm khách thử nghiệm:
 
 ```json
-{ "customerName": "Khách kiểm thử", "phoneNumber": "0901234567", "rewardPoints": 10 }
+{ "customerName": "Khách Hàng Tiềm Năng", "phoneNumber": "0901234567", "rewardPoints": 10 }
 ```
 
 ### Thử trên WinForms
 
-Đăng nhập cashier, thử tải, tìm, thêm, sửa danh mục rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Đóng và mở lại WinForms, đăng nhập admin, chọn khách vừa thêm rồi xóa. Để giữ dữ liệu thử trong bộ nhớ, duy trì cùng tiến trình API khi đổi tài khoản.
+Đăng nhập cashier, thử tải, tìm, thêm danh mục và kiểm tra nút sửa, xóa bị khóa rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Chọn **Đăng xuất**, đăng nhập admin, chọn khách vừa thêm rồi xóa. Từ Buổi 3, nhóm hàng và khách hàng được lưu trong SQL Server.
+
+## Buổi 3 – SQL Server và EF Core Code-First
+
+API dùng Windows Authentication với instance SQL Server **(localdb)\MSSQLLocalDB**, database **NguyenManhHuyMiniSupermarketDb**. Có thể đổi DefaultConnection trong appsettings.json khi chạy trên máy khác.
+
+1. Trong Visual Studio, chọn MiniSupermarket.API làm Startup Project. Mở Tools → NuGet Package Manager → Package Manager Console và chọn Default project là MiniSupermarket.API.
+2. Chạy **Update-Database**. Năm migration đã có trong thư mục Migrations. InitialCreateDatabase tạo Categories, Products và 5 nhóm hàng Snack & Drink. AddCustomersTable tạo Customers với 3 khách mẫu và chỉ mục duy nhất cho số điện thoại. AddSnackDrinkCategories thêm 15 nhóm hàng, nâng tổng số nhóm mẫu lên 20. SeedSnackDrinkProducts loại 5 nhóm mẫu trống và nạp 15 sản phẩm vào 15 nhóm tương ứng. AddBrandsBatchesOrders bổ sung 15 thương hiệu, 15 lô hàng và 15 hóa đơn, đồng thời bổ sung khách hàng đến 15 dòng. Tên thương hiệu, liên hệ, giá, tồn kho và hóa đơn là dữ liệu mô phỏng.
+3. Chạy API với profile https và khởi động WinForms. Chọn **Sản phẩm** trên màn hình nhóm hàng để xem sản phẩm, lọc theo nhóm và tải lại dữ liệu. Admin và Cashier đều xem được qua GET /api/products. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
+4. Tắt cả API và WinForms, mở lại và đăng nhập. Kiểm tra các giá trị vừa sửa, sau đó thử xóa bản ghi thử nghiệm. Cashier được xem, tìm, thêm nhóm hàng và thêm/sửa khách. Chỉ Admin được sửa, xóa nhóm hàng, sửa, xóa sản phẩm và xóa khách hàng.
+5. Trong SSMS, kết nối cùng instance với Windows Authentication và chạy các truy vấn dưới đây để đối chiếu dữ liệu đã ghi từ Swagger hoặc WinForms.
+
+```sql
+USE NguyenManhHuyMiniSupermarketDb;
+SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+SELECT CategoryId, CategoryName, Description FROM dbo.Categories ORDER BY CategoryId;
+SELECT CustomerId, CustomerName, PhoneNumber, RewardPoints FROM dbo.Customers ORDER BY CustomerId;
+SELECT p.ProductName, b.BrandName, l.BatchCode, l.Quantity, l.ImportPrice, l.ExpiryDate
+FROM dbo.Products p
+JOIN dbo.Brands b ON b.BrandId = p.BrandId
+JOIN dbo.ProductBatches l ON l.ProductId = p.ProductId;
+SELECT o.OrderNumber, o.OrderDate, c.CustomerName, o.TotalAmount, o.Discount, o.FinalAmount, o.PaymentMethod
+FROM dbo.Orders o LEFT JOIN dbo.Customers c ON c.CustomerId = o.CustomerId
+ORDER BY o.OrderDate;
+```
+
+SupermarketDbContext ánh xạ sáu bảng nghiệp vụ. Mỗi sản phẩm thuộc một nhóm hàng và có thể có nhiều lô. Số lượng trong lô mẫu lấy từ tồn kho lúc tạo dữ liệu. Khi xóa sản phẩm, các lô liên quan cũng bị xóa. Khi xóa khách hàng, hóa đơn được giữ lại với CustomerId trống. SQL Server tính FinalAmount bằng TotalAmount trừ Discount. Các API danh mục và khách hàng truy vấn và lưu bất đồng bộ. API hỗ trợ PUT và DELETE /api/products/{id} cho Admin.
+
+### Tra cứu và đổi tài khoản
+
+Từ màn hình nhóm hàng, Admin và Cashier có thể chọn **Thương hiệu** để xem số sản phẩm theo hãng, **Lô hàng** để xem hạn sử dụng và giá nhập, hoặc **Hóa đơn** để xem khách hàng và số tiền đã thanh toán. Gõ vào ô tìm kiếm để lọc danh sách, xóa từ khóa để hiện tất cả hoặc bấm **Tải lại** để đọc dữ liệu mới từ API.
+
+Đóng cửa sổ tra cứu rồi chọn **Đăng xuất** ở màn hình nhóm hàng để xóa phiên đăng nhập trên máy và đổi tài khoản. Đóng cửa sổ chính bằng nút X để thoát ứng dụng.
 
 ## 👨‍💻 5. Tác giả
 

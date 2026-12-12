@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -5,6 +7,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<SupermarketDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 var secret = builder.Configuration["JwtSettings:Secret"];
 var key = !string.IsNullOrWhiteSpace(secret)
     ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
@@ -30,6 +34,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Siêu thị Mini Snack & Drink 24h", Version = "v1" });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Type = SecuritySchemeType.Http,

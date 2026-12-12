@@ -10,6 +10,44 @@ namespace MiniSupermarket.WinForms
         public FormCategoryManagement()
         {
             InitializeComponent();
+            var navigation = new FlowLayoutPanel
+            {
+                Anchor = AnchorStyles.Left | AnchorStyles.Bottom | AnchorStyles.Right,
+                Location = new Point(dgvCategories.Left, btnProducts.Top),
+                Size = new Size(dgvCategories.Width, btnProducts.Height + 10),
+                WrapContents = false,
+                AutoScroll = true
+            };
+            btnProducts.Text = "Sản phẩm";
+            btnCustomers.Text = "Khách hàng";
+            btnProducts.AutoSize = btnCustomers.AutoSize = true;
+            btnProducts.Width = btnCustomers.Width = 100;
+            btnProducts.Anchor = btnCustomers.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            navigation.Controls.AddRange([btnProducts, btnCustomers]);
+            AddButton("Thương hiệu", () => ShowReport(StoreReports.Brands()));
+            AddButton("Lô hàng", () => ShowReport(StoreReports.Batches()));
+            AddButton("Hóa đơn", () => ShowReport(StoreReports.Orders()));
+            AddButton("Đăng xuất", () => DialogResult = DialogResult.Retry);
+            Controls.Add(navigation);
+
+            void AddButton(string title, Action action)
+            {
+                var button = new Button { Text = title, AutoSize = true, Height = btnProducts.Height };
+                button.Click += (_, _) => action();
+                navigation.Controls.Add(button);
+            }
+        }
+
+        private void ShowReport(Form report)
+        {
+            using (report)
+                report.ShowDialog(this);
+        }
+
+        private void btnProducts_Click(object? sender, EventArgs e)
+        {
+            using var products = new FormProducts();
+            products.ShowDialog(this);
         }
 
         private void btnCustomers_Click(object? sender, EventArgs e)
@@ -21,6 +59,12 @@ namespace MiniSupermarket.WinForms
         // Sự kiện Form vừa bật lên: Tự động tải dữ liệu từ API lên bảng
         private async void FormCategoryManagement_Load(object sender, EventArgs e)
         {
+            bool canManage = SessionManager.CurrentRole == "Admin";
+            btnUpdate.Enabled = canManage;
+            btnDelete.Enabled = canManage;
+            WindowState = FormWindowState.Maximized;
+            dgvCategories.DataBindingComplete += (_, _) =>
+                Text = $"Snack & Drink 24h – Nhóm hàng ({dgvCategories.Rows.Count}) – {SessionManager.CurrentRole}";
             await LoadDataAsync();
         }
 
@@ -42,6 +86,7 @@ namespace MiniSupermarket.WinForms
         // Nút Tải lại dữ liệu (Refresh)
         private async void btnLoad_Click(object sender, EventArgs e)
         {
+            txtKeyword.Clear();
             await LoadDataAsync();
         }
 
@@ -129,7 +174,10 @@ namespace MiniSupermarket.WinForms
                 }
                 else
                 {
-                    MessageBox.Show("Xóa thất bại!", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    string message = response.StatusCode == System.Net.HttpStatusCode.Conflict
+                        ? "Nhóm hàng đang có sản phẩm. Hãy chuyển sản phẩm sang nhóm khác trước khi xóa."
+                        : "Xóa thất bại!";
+                    MessageBox.Show(message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }

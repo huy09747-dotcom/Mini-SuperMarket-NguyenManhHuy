@@ -1,139 +1,92 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Data;
 using MiniSupermarket.API.Models;
 
 namespace MiniSupermarket.API.Controllers;
 
-[Authorize(Roles = "Admin,Cashier")]
 [ApiController]
 [Route("api/[controller]")]
-public class CustomersController : ControllerBase
+[Authorize(Roles = "Admin,Cashier")]
+public class CustomersController(SupermarketDbContext db) : ControllerBase
 {
-    private static readonly object CustomersLock = new();
-    private static readonly List<Customer> Customers =
-    [
-        new() { CustomerId = 1, CustomerName = "Nguyễn Văn A", PhoneNumber = "0901122334", Address = "Quận 1, TP. HCM", RewardPoints = 150, MembershipRank = "Vàng" },
-        new() { CustomerId = 2, CustomerName = "Trần Thị B", PhoneNumber = "0918877665", Address = "Quận 3, TP. HCM", RewardPoints = 50, MembershipRank = "Bạc" },
-        new() { CustomerId = 3, CustomerName = "Lê Văn C", PhoneNumber = "0983344556", Address = "Quận Gò Vấp, TP. HCM", RewardPoints = 10 },
-        new() { CustomerId = 4, CustomerName = "Phạm Hồng Nhung", PhoneNumber = "0988456789", Address = "Quận Bình Thạnh, TP. HCM", RewardPoints = 520, MembershipRank = "Bạch Kim" },
-        new() { CustomerId = 5, CustomerName = "Võ Thành Nam", PhoneNumber = "0909567890", Address = "Quận Phú Nhuận, TP. HCM", RewardPoints = 80, MembershipRank = "Bạc" }
-    ];
-    private static int _nextId = Customers.Count + 1;
-
     [HttpGet]
-    public IActionResult GetAll()
+    public async Task<IActionResult> GetAll(CancellationToken ct)
     {
-        lock (CustomersLock)
-        {
-            return Ok(Customers.ToArray());
-        }
+        return Ok(await db.Customers.AsNoTracking().OrderBy(x => x.CustomerId).ToListAsync(ct));
     }
 
     [HttpGet("{id:int}")]
-    public IActionResult GetById(int id)
+    public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
-        lock (CustomersLock)
-        {
-            var customer = Customers.Find(item => item.CustomerId == id);
-            return customer is null
-                ? NotFound(new { message = "Không tìm thấy khách hàng!" })
-                : Ok(customer);
-        }
+        var customer = await db.Customers.AsNoTracking().SingleOrDefaultAsync(x => x.CustomerId == id, ct);
+        return customer is null ? NotFound(new { message = "Không tìm thấy khách hàng." }) : Ok(customer);
     }
 
     [HttpGet("search")]
-    public IActionResult Search([FromQuery] string? keyword)
+    public async Task<IActionResult> Search([FromQuery] string? keyword, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(keyword))
-        {
-            return BadRequest(new { message = "Vui lòng nhập tên hoặc số điện thoại cần tìm!" });
-        }
+            return BadRequest(new { message = "Vui lòng nhập từ khóa tìm kiếm." });
 
         keyword = keyword.Trim();
-        lock (CustomersLock)
-        {
-            var matches = Customers.FindAll(customer =>
-                customer.CustomerName.Contains(keyword, StringComparison.OrdinalIgnoreCase)
-                || customer.PhoneNumber.Contains(keyword, StringComparison.Ordinal));
-            return Ok(matches);
-        }
+        var matches = await db.Customers.AsNoTracking()
+            .Where(x => x.CustomerName.Contains(keyword) || x.PhoneNumber.Contains(keyword))
+            .OrderBy(x => x.CustomerId).ToListAsync(ct);
+        return Ok(matches);
     }
 
     [HttpPost]
-    public IActionResult Create(Customer customer)
+    public async Task<IActionResult> Create(Customer customer, CancellationToken ct)
     {
-        if (ValidateCustomer(customer) is { } error)
+        customer.CustomerId = 0;
+        customer.CustomerName = customer.CustomerName.Trim();
+        db.Customers.Add(customer);
+        try
         {
-            return error;
+            await db.SaveChangesAsync(ct);
         }
-
-        lock (CustomersLock)
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            if (Customers.Exists(item => item.PhoneNumber == customer.PhoneNumber))
-            {
-                return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
-            }
-
-            customer.CustomerId = _nextId++;
-            Customers.Add(customer);
-            return CreatedAtAction(nameof(GetById), new { id = customer.CustomerId }, customer);
+            return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
         }
+        return CreatedAtAction(nameof(GetById), new { id = customer.CustomerId }, customer);
     }
 
     [HttpPut("{id:int}")]
-    public IActionResult Update(int id, Customer customer)
+    public async Task<IActionResult> Update(int id, Customer input, CancellationToken ct)
     {
-        if (ValidateCustomer(customer) is { } error)
+        var customer = await db.Customers.FindAsync([id], ct);
+        if (customer is null)
+            return NotFound(new { message = "Không tìm thấy khách hàng." });
+
+        customer.CustomerName = input.CustomerName.Trim();
+        customer.PhoneNumber = input.PhoneNumber;
+        customer.Address = input.Address;
+        customer.RewardPoints = input.RewardPoints;
+        customer.MembershipRank = input.MembershipRank;
+        try
         {
-            return error;
+            await db.SaveChangesAsync(ct);
         }
-
-        lock (CustomersLock)
+        catch (DbUpdateConcurrencyException)
         {
-            int index = Customers.FindIndex(item => item.CustomerId == id);
-            if (index < 0)
-            {
-                return NotFound(new { message = "Không tìm thấy khách hàng cần sửa!" });
-            }
-
-            if (Customers.Exists(item => item.CustomerId != id && item.PhoneNumber == customer.PhoneNumber))
-            {
-                return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
-            }
-
-            customer.CustomerId = id;
-            Customers[index] = customer;
-            return NoContent();
+            return NotFound();
         }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
+        }
+        return NoContent();
     }
 
-    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
-    public IActionResult Delete(int id)
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
-        lock (CustomersLock)
-        {
-            int removed = Customers.RemoveAll(item => item.CustomerId == id);
-            return removed == 0
-                ? NotFound(new { message = "Không tìm thấy khách hàng cần xóa!" })
-                : NoContent();
-        }
-    }
-
-    private BadRequestObjectResult? ValidateCustomer(Customer customer)
-    {
-        if (string.IsNullOrWhiteSpace(customer.CustomerName) || string.IsNullOrWhiteSpace(customer.PhoneNumber))
-        {
-            return BadRequest(new { message = "Tên khách hàng và số điện thoại không được để trống!" });
-        }
-
-        if (customer.RewardPoints < 0)
-        {
-            return BadRequest(new { message = "Điểm tích lũy không được âm!" });
-        }
-
-        customer.CustomerName = customer.CustomerName.Trim();
-        customer.PhoneNumber = customer.PhoneNumber.Trim();
-        return null;
+        var removed = await db.Customers.Where(x => x.CustomerId == id).ExecuteDeleteAsync(ct);
+        return removed == 0 ? NotFound() : NoContent();
     }
 }

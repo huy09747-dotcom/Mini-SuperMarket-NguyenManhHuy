@@ -11,9 +11,20 @@ namespace MiniSupermarket.WinForms
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            using var login = new FormLogin();
-            if (login.ShowDialog() == DialogResult.OK)
-                Application.Run(new FormCategoryManagement());
+            while (true)
+            {
+                using (var login = new FormLogin())
+                {
+                    if (login.ShowDialog() != DialogResult.OK)
+                        return;
+                }
+
+                using var main = new FormCategoryManagement();
+                var result = main.ShowDialog();
+                ApiClientService.Logout();
+                if (result != DialogResult.Retry)
+                    return;
+            }
         }
     }
 }
