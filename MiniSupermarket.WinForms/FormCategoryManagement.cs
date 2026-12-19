@@ -13,6 +13,7 @@ public partial class FormCategoryManagement : WorkspaceForm
         Ui.Style(btnAdd, Ui.Teal);
         Ui.Style(btnUpdate);
         Ui.Style(btnDelete, Ui.Red);
+        btnDelete.Visible = btnDelete.Enabled = SessionManager.CurrentRole == "Admin";
     }
 
     private async void FormCategoryManagement_Load(object sender, EventArgs e) =>
@@ -58,6 +59,7 @@ public partial class FormCategoryManagement : WorkspaceForm
 
     private async void btnDelete_Click(object sender, EventArgs e)
     {
+        if (SessionManager.CurrentRole != "Admin") return;
         if (txtId.Text == "")
         {
             MessageBox.Show(this, "Chọn danh mục cần xóa.");

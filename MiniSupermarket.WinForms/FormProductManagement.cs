@@ -20,6 +20,13 @@ internal sealed class FormProductManagement : ReportForm<ProductRow>
         AddColumn(nameof(ProductRow.CategoryName), "Nhóm hàng", 165);
         AddColumn(nameof(ProductRow.BrandName), "Thương hiệu", 135);
         AddColumn(nameof(ProductRow.Price), "Giá bán (đ)", 105, "N0");
+        Grid.CellFormatting += (_, e) =>
+        {
+            if (Grid.Columns[e.ColumnIndex].DataPropertyName != nameof(ProductRow.Price) || e.Value is not decimal price || price != 0) return;
+            e.Value = "Chờ giá";
+            e.CellStyle!.ForeColor = Ui.Red;
+            e.FormattingApplied = true;
+        };
         AddColumn(nameof(ProductRow.StockQuantity), "Tồn kho", 80);
     }
 
@@ -29,8 +36,11 @@ internal sealed class FormProductManagement : ReportForm<ProductRow>
         editor.Input("productName", "Tên sản phẩm", p?.ProductName, 150);
         await editor.Lookup("category", "Nhóm hàng", "categories", p?.CategoryId);
         await editor.Lookup("brand", "Thương hiệu", "brands", p?.BrandId, "Chưa có thương hiệu");
-        editor.Number("price", "Giá bán (đ)", p?.Price ?? 0);
-        editor.Number("stockQuantity", "Tồn kho", p?.StockQuantity ?? 0, true);
+        if (SessionManager.CurrentRole == "Admin")
+            editor.Number("price", "Giá bán (đ)", p?.Price ?? 0);
+        else
+            editor.Display("price", "Giá bán do Admin đặt", p is { Price: > 0 } ? Ui.Money(p.Price) : "Chờ Admin đặt giá");
+        editor.Display("stockQuantity", "Tồn kho · Nhập hàng ở mục Lô hàng", (p?.StockQuantity ?? 0).ToString());
     }
 
     protected override void OnReload(List<ProductRow> data)

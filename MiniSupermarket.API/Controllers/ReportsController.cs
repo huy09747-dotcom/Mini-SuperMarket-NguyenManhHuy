@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ using MiniSupermarket.API.Services;
 namespace MiniSupermarket.API.Controllers;
 
 [ApiController, Route("api/reports"), Authorize(Roles = "Admin")]
-public class ReportsController(SupermarketDbContext db, ReceiptStore receipts) : ControllerBase
+public class ReportsController(SupermarketDbContext db) : ControllerBase
 {
     [HttpGet("daily")]
     public async Task<IActionResult> Daily([FromQuery] DateOnly date, CancellationToken ct)
@@ -18,13 +19,14 @@ public class ReportsController(SupermarketDbContext db, ReceiptStore receipts) :
         var end = start.AddDays(1);
         var orders = await db.Orders.AsNoTracking()
             .Where(o => o.OrderDate >= start && o.OrderDate < end && o.Status == "Đã thanh toán")
-            .Select(o => new { o.OrderId, o.OrderNumber, o.FinalAmount }).ToListAsync(ct);
+            .Select(o => new { o.FinalAmount, o.ReceiptJson }).ToListAsync(ct);
 
         var items = new List<SaleLine>();
         var withDetails = 0;
         foreach (var order in orders)
         {
-            var receipt = await receipts.ReadAsync(order.OrderId, order.OrderNumber, ct);
+            if (order.ReceiptJson == null) continue;
+            var receipt = JsonSerializer.Deserialize<Receipt>(order.ReceiptJson);
             if (receipt == null) continue;
             items.AddRange(receipt.Items);
             withDetails++;

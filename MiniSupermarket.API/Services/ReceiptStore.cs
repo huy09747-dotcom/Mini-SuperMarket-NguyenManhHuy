@@ -1,33 +1,36 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Data;
 
 namespace MiniSupermarket.API.Services;
 
 public record SaleLine(int ProductId, string ProductName, decimal UnitPrice, int Quantity);
 public record Receipt(string Cashier, decimal CashReceived, List<SaleLine> Items);
 
-public sealed class ReceiptStore(StoreFiles files)
+public static class ReceiptStore
 {
-    private readonly string folder = Path.Combine(files.Root, "receipts");
-
-    // Chỉ chấp nhận mã POS do máy chủ tạo. Hai lần tạo lại LocalDB có thể trùng OrderId.
-    private string FileName(int id, string number) => Path.Combine(folder, $"{id}-{number}.json");
-
-    public async Task WriteAsync(int id, string orderNumber, Receipt receipt, CancellationToken ct)
-    {
-        Directory.CreateDirectory(folder);
-        await using var output = new FileStream(FileName(id, orderNumber), FileMode.CreateNew, FileAccess.Write, FileShare.None,
-            4096, FileOptions.Asynchronous);
-        await JsonSerializer.SerializeAsync(output, new StoredReceipt(orderNumber, receipt), cancellationToken: ct);
-    }
-
-    public async Task<Receipt?> ReadAsync(int id, string orderNumber, CancellationToken ct)
-    {
-        if (orderNumber.Length != 16 || !orderNumber.StartsWith("POS-", StringComparison.Ordinal)
-            || !orderNumber.Skip(4).All(char.IsAsciiHexDigit) || !File.Exists(FileName(id, orderNumber))) return null;
-        await using var input = File.OpenRead(FileName(id, orderNumber));
-        var stored = await JsonSerializer.DeserializeAsync<StoredReceipt>(input, cancellationToken: ct);
-        return stored?.OrderNumber == orderNumber ? stored.Receipt : null;
-    }
-
     private record StoredReceipt(string OrderNumber, Receipt Receipt);
+
+    // Chạy riêng một lần khi nâng cấp máy từng lưu hóa đơn trong thư mục receipts.
+    public static async Task<int> ImportLegacyAsync(SupermarketDbContext db, StoreFiles files)
+    {
+        var folder = Path.Combine(files.Root, "receipts");
+        var orders = await db.Orders.Where(o => o.ReceiptJson == null && o.OrderNumber.StartsWith("POS-")).ToListAsync();
+        foreach (var order in orders)
+        {
+            var number = order.OrderNumber;
+            if (number.Length != 16 || !number.StartsWith("POS-", StringComparison.Ordinal)
+                || !number.Skip(4).All(char.IsAsciiHexDigit)) continue;
+            var path = Path.Combine(folder, $"{order.OrderId}-{number}.json");
+            if (!File.Exists(path)) continue;
+            await using var input = File.OpenRead(path);
+            var stored = await JsonSerializer.DeserializeAsync<StoredReceipt>(input);
+            if (stored?.OrderNumber != number || stored.Receipt?.Items is not { Count: > 0 } items ||
+                items.Any(i => i.Quantity <= 0 || i.UnitPrice < 0) ||
+                items.Sum(i => i.UnitPrice * i.Quantity) != order.TotalAmount)
+                throw new InvalidDataException($"Chi tiết không khớp hóa đơn {number}.");
+            order.ReceiptJson = JsonSerializer.Serialize(stored.Receipt);
+        }
+        return await db.SaveChangesAsync();
+    }
 }

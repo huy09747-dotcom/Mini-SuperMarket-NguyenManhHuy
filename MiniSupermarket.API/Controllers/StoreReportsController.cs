@@ -31,7 +31,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         return await SaveAsync(null, ct);
     }
 
-    [HttpDelete("brands/{id:int}"), Tags("Brands")]
+    [Authorize(Roles = "Admin"), HttpDelete("brands/{id:int}"), Tags("Brands")]
     public async Task<IActionResult> DeleteBrand(int id, CancellationToken ct)
     {
         var removed = await db.Brands.Where(b => b.BrandId == id).ExecuteDeleteAsync(ct);
@@ -81,7 +81,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
     [HttpPut("productbatches/{id:int}"), Tags("ProductBatches")]
     public Task<IActionResult> UpdateBatch(int id, ProductBatch input, CancellationToken ct) => ChangeBatch(id, input, ct);
 
-    [HttpDelete("productbatches/{id:int}"), Tags("ProductBatches")]
+    [Authorize(Roles = "Admin"), HttpDelete("productbatches/{id:int}"), Tags("ProductBatches")]
     public Task<IActionResult> DeleteBatch(int id, CancellationToken ct) => ChangeBatch(id, null, ct);
 
     private async Task<IActionResult> ChangeBatch(int? id, ProductBatch? input, CancellationToken ct)
@@ -91,8 +91,13 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
             return BadRequest(new { message = "Kiểm tra ngày sản xuất, hạn sử dụng, giá nhập và số lượng." });
 
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        if (!await db.TryLockStockAsync(ct))
+            return Conflict(new { message = "Kho đang được cập nhật. Vui lòng thử lại sau." });
         var existing = id.HasValue ? await db.ProductBatches.FindAsync([id.Value], ct) : null;
         if (id.HasValue && existing is null) return NotFound();
+
+        if (existing != null && input != null && !existing.RowVersion.SequenceEqual(input.RowVersion))
+            return Conflict(new { message = "Lô hàng đã thay đổi. Hãy tải lại trước khi sửa để tránh ghi đè số lượng." });
 
         // Điều chỉnh tồn theo phần chênh lệch, kể cả khi chuyển lô sang sản phẩm khác.
         if (existing != null)
@@ -114,6 +119,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
             product.StockQuantity += input.Quantity;
             input.BatchCode = input.BatchCode.Trim();
             input.BatchId = id ?? 0;
+            input.RowVersion = existing?.RowVersion ?? [];
             if (existing == null)
                 db.ProductBatches.Add(input);
             else
@@ -133,7 +139,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         }
         catch (DbUpdateConcurrencyException)
         {
-            return NotFound();
+            return Conflict(new { message = "Dữ liệu đã thay đổi. Vui lòng tải lại." });
         }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
@@ -167,7 +173,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
                    orderby batch.ExpiryDate, batch.BatchId
                    select new
                    {
-                       batch.BatchId, batch.BatchCode, batch.ProductId, product.ProductName,
+                       batch.BatchId, batch.RowVersion, batch.BatchCode, batch.ProductId, product.ProductName,
                        batch.ManufactureDate, batch.ExpiryDate, batch.Quantity, batch.ImportPrice
                    };
         return Ok(await rows.ToListAsync(ct));

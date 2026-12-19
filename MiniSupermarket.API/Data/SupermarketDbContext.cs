@@ -13,6 +13,19 @@ public class SupermarketDbContext(DbContextOptions<SupermarketDbContext> options
     public DbSet<ProductBatch> ProductBatches => Set<ProductBatch>();
     public DbSet<Order> Orders => Set<Order>();
 
+    // Dùng cùng một khóa cho các giao dịch ghi kho của cửa hàng. SQL Server tự nhả khi commit hoặc rollback.
+    public async Task<bool> TryLockStockAsync(CancellationToken ct)
+    {
+        var result = await Database.SqlQueryRaw<int>("""
+            DECLARE @status int;
+            EXEC @status = sys.sp_getapplock
+                @Resource = N'MiniSupermarket.Stock', @LockMode = 'Exclusive',
+                @LockOwner = 'Transaction', @LockTimeout = 10000;
+            SELECT @status AS [Value];
+            """).ToListAsync(ct);
+        return result.Single() >= 0;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Brand>().HasIndex(b => b.BrandName).IsUnique();

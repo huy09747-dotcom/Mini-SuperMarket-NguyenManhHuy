@@ -45,6 +45,14 @@ internal sealed class RecordEditor : UserControl
         });
     }
 
+    public void Display(string key, string label, string text)
+    {
+        fields.Controls.Add(new Label { Text = label, AutoSize = true, ForeColor = Ui.Muted });
+        fields.Controls.Add(new TextBox { Name = key, Width = 276, ReadOnly = true, TabStop = false, Text = text });
+    }
+
+    public void Hidden(string key, object value) => values.Add(key, () => value);
+
     public void Number(string key, string label, decimal value, bool integer = false)
     {
         var box = new NumericUpDown

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +11,7 @@ using MiniSupermarket.API.Services;
 namespace MiniSupermarket.API.Controllers;
 
 [ApiController, Route("api"), Authorize(Roles = "Admin,Cashier"), Tags("POS")]
-public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : ControllerBase
+public class SalesController(SupermarketDbContext db) : ControllerBase
 {
     public record CartLine([Range(1, int.MaxValue)] int ProductId, [Range(1, 100000)] int Quantity,
         [Required] decimal? UnitPrice);
@@ -29,9 +30,11 @@ public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : C
             .Select(p => new
             {
                 p.ProductId, p.Barcode, p.ProductName, p.Price,
-                StockQuantity = p.StockQuantity - db.ProductBatches.Where(b => b.ProductId == p.ProductId &&
-                    (b.ExpiryDate < today || b.ManufactureDate > today)).Sum(b => b.Quantity)
+                StockQuantity = db.ProductBatches.Where(b => b.ProductId == p.ProductId &&
+                    b.ManufactureDate <= today && today <= b.ExpiryDate).Sum(b => b.Quantity)
             }).FirstOrDefaultAsync(ct);
+        if (product is { Price: <= 0 })
+            return Conflict(new { message = "Sản phẩm chưa được Admin đặt giá bán." });
         return product == null ? NotFound(new { message = "Không tìm thấy sản phẩm có mã vạch này." }) : Ok(product);
     }
 
@@ -44,6 +47,8 @@ public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : C
         var now = DateTime.Now;
         var today = DateOnly.FromDateTime(now);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (!await db.TryLockStockAsync(ct))
+            return Conflict(new { message = "Kho đang được cập nhật. Vui lòng thử lại sau." });
         Customer? customer = null;
         if (!string.IsNullOrWhiteSpace(input.CustomerPhone))
         {
@@ -63,11 +68,13 @@ public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : C
             if (!products.TryGetValue(item.ProductId, out var product) || product.Price != item.UnitPrice)
                 return Conflict(new { message = "Sản phẩm hoặc giá đã thay đổi. Hãy quét lại mã vạch." });
 
+            if (product.Price <= 0)
+                return Conflict(new { message = "Sản phẩm chưa được Admin đặt giá bán." });
             var lots = batches.Where(b => b.ProductId == item.ProductId).ToList();
             var valid = lots.Where(b => b.ManufactureDate <= today && today <= b.ExpiryDate).ToList();
-            // Tồn nhập trực tiếp có thể lớn hơn tổng lô. Không bán hàng hết hạn hoặc chưa sản xuất.
-            var available = product.StockQuantity - lots.Except(valid).Sum(b => b.Quantity);
-            if (item.Quantity > available)
+            if (lots.Sum(b => (long)b.Quantity) != product.StockQuantity)
+                return Conflict(new { message = $"Cần đối chiếu tồn kho với lô hàng của {product.ProductName}." });
+            if (item.Quantity > valid.Sum(b => b.Quantity))
                 return Conflict(new { message = $"Không đủ hàng còn hạn cho {product.ProductName}." });
 
             var remaining = item.Quantity;
@@ -96,12 +103,11 @@ public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : C
         var order = new Order
         {
             OrderNumber = "POS-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(), OrderDate = now, CustomerId = customer?.CustomerId,
+            ReceiptJson = JsonSerializer.Serialize(new Receipt(User.Identity!.Name!, cash, lines)),
             TotalAmount = total, PaymentMethod = "Tiền mặt", Status = "Đã thanh toán"
         };
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
-        // Ghi xong chi tiết rồi mới commit. Báo cáo chỉ đọc tệp khớp hóa đơn đã commit.
-        await receipts.WriteAsync(order.OrderId, order.OrderNumber, new Receipt(User.Identity!.Name!, cash, lines), ct);
         await transaction.CommitAsync(ct);
         return Ok(new { order.OrderId, order.OrderNumber, order.FinalAmount, Change = cash - total, Points = points });
     }

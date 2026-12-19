@@ -9,7 +9,9 @@ internal sealed class FormMainShell : Form
     private readonly FlowLayoutPanel tabs = new() { Dock = DockStyle.Top, Height = 53, Padding = new Padding(14, 7, 0, 0) };
     private readonly Label lblTitle = Ui.Label("", 15, true);
     private readonly Dictionary<Screen, Button> buttons = [];
-    private readonly List<CartItem> cart = [];
+    private readonly SaleDraft sale = new();
+    private bool signingOut;
+    private bool signedOut;
     private WorkspaceForm? activeForm;
     private Screen? current;
 
@@ -49,7 +51,7 @@ internal sealed class FormMainShell : Form
         logout.Click += (_, _) =>
         {
             if (activeForm?.Busy == true) return;
-            var prompt = cart.Count == 0 ? "Đăng xuất để đổi tài khoản?" : "Giỏ hàng sẽ bị xóa. Bạn muốn đăng xuất?";
+            var prompt = sale.Items.Count == 0 ? "Đăng xuất để đổi tài khoản?" : "Giỏ hàng sẽ bị xóa. Bạn muốn đăng xuất?";
             if (MessageBox.Show(this, prompt, "Đăng xuất", MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) == DialogResult.Yes) DialogResult = DialogResult.Retry;
         };
@@ -96,10 +98,25 @@ internal sealed class FormMainShell : Form
         };
         FormClosing += (_, e) =>
         {
-            if (activeForm?.Busy == true) e.Cancel = true;
-            else if (DialogResult != DialogResult.Retry && cart.Count > 0)
-                e.Cancel = MessageBox.Show(this, "Thoát và hủy giỏ hàng hiện tại?", "Xác nhận",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
+            if (signedOut) return;
+            e.Cancel = true;
+            if (signingOut || activeForm?.Busy == true) return;
+            var result = DialogResult == DialogResult.Retry ? DialogResult.Retry : DialogResult.Cancel;
+            if (result != DialogResult.Retry && sale.Items.Count > 0 &&
+                MessageBox.Show(this, "Thoát và hủy giỏ hàng hiện tại?", "Xác nhận",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            signingOut = true;
+            Enabled = false;
+            // Đợi sự kiện đóng hiện tại hoàn tất rồi mới trả kết quả cho vòng đăng nhập.
+            BeginInvoke(async () =>
+            {
+                if (!await ApiClientService.LogoutAsync())
+                    MessageBox.Show(this, "Đã xóa phiên trên máy. Không thể xác nhận thu hồi phiên tại máy chủ.",
+                        "Đăng xuất", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                signedOut = true;
+                DialogResult = result;
+                if (!Modal) Close();
+            });
         };
     }
 
@@ -162,7 +179,7 @@ internal sealed class FormMainShell : Form
 
         activeForm = screen switch
         {
-            Screen.POS => new FormPOS(cart),
+            Screen.POS => new FormPOS(sale),
             Screen.Categories => new FormCategoryManagement(),
             Screen.Products => new FormProductManagement(),
             Screen.Customers => new FormCustomerManagement(),

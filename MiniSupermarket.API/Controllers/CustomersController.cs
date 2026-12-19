@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -12,6 +13,12 @@ namespace MiniSupermarket.API.Controllers;
 [Authorize(Roles = "Admin,Cashier")]
 public class CustomersController(SupermarketDbContext db) : ControllerBase
 {
+    public record CustomerInput(
+        [Required, StringLength(100, MinimumLength = 2)] string CustomerName,
+        [Required, RegularExpression(@"^0[0-9]{9}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.")] string PhoneNumber,
+        [StringLength(200)] string? Address,
+        [Range(0, 1000000)] int? RewardPoints, [StringLength(50)] string? MembershipRank);
+
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
@@ -39,34 +46,30 @@ public class CustomersController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(Customer customer, CancellationToken ct)
-    {
-        customer.CustomerId = 0;
-        customer.CustomerName = customer.CustomerName.Trim();
-        db.Customers.Add(customer);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
-        }
-        return CreatedAtAction(nameof(GetById), new { id = customer.CustomerId }, customer);
-    }
+    public Task<IActionResult> Create(CustomerInput input, CancellationToken ct) => Save(null, input, ct);
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, Customer input, CancellationToken ct)
+    public Task<IActionResult> Update(int id, CustomerInput input, CancellationToken ct) => Save(id, input, ct);
+
+    private async Task<IActionResult> Save(int? id, CustomerInput input, CancellationToken ct)
     {
-        var customer = await db.Customers.FindAsync([id], ct);
-        if (customer is null)
+        var customer = id.HasValue ? await db.Customers.FindAsync([id.Value], ct) : new Customer();
+        if (customer == null)
             return NotFound(new { message = "Không tìm thấy khách hàng." });
+
+        if (User.IsInRole("Admin"))
+        {
+            if (input.RewardPoints.HasValue) customer.RewardPoints = input.RewardPoints.Value;
+            if (input.MembershipRank != null) customer.MembershipRank = input.MembershipRank;
+        }
+        else if ((input.RewardPoints.HasValue && input.RewardPoints != customer.RewardPoints) ||
+                 (input.MembershipRank != null && input.MembershipRank != customer.MembershipRank))
+            return Forbid();
 
         customer.CustomerName = input.CustomerName.Trim();
         customer.PhoneNumber = input.PhoneNumber;
         customer.Address = input.Address;
-        customer.RewardPoints = input.RewardPoints;
-        customer.MembershipRank = input.MembershipRank;
+        if (!id.HasValue) db.Customers.Add(customer);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -79,7 +82,7 @@ public class CustomersController(SupermarketDbContext db) : ControllerBase
         {
             return Conflict(new { message = "Số điện thoại này đã tồn tại trong hệ thống!" });
         }
-        return NoContent();
+        return id.HasValue ? NoContent() : CreatedAtAction(nameof(GetById), new { id = customer.CustomerId }, customer);
     }
 
     [HttpDelete("{id:int}")]

@@ -7,6 +7,14 @@ internal sealed record CartItem(int ProductId, string ProductName, decimal UnitP
     public decimal TotalPrice => UnitPrice * Quantity;
 }
 
+// Chỉ tồn tại trong một phiên đăng nhập, kể cả khi chuyển qua màn hình Khách hàng.
+internal sealed class SaleDraft
+{
+    public List<CartItem> Items { get; } = [];
+    public string Phone { get; set; } = "";
+    public string Cash { get; set; } = "";
+}
+
 internal sealed class FormPOS : WorkspaceForm
 {
     private record Product(int ProductId, string ProductName, decimal Price, int StockQuantity);
@@ -25,9 +33,9 @@ internal sealed class FormPOS : WorkspaceForm
     private readonly Label change = Ui.Label("0 đ", 16, true);
     private decimal Amount => cart.Sum(i => i.TotalPrice);
 
-    public FormPOS(List<CartItem> items)
+    public FormPOS(SaleDraft sale)
     {
-        cart = items;
+        cart = sale.Items;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 1 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
@@ -107,7 +115,11 @@ internal sealed class FormPOS : WorkspaceForm
                 MessageBoxButtons.YesNo) == DialogResult.Yes) ClearCart();
             barcode.Focus();
         };
-        phone.TextChanged += (_, _) => member.Text = phone.Text == "" ? "Khách lẻ" : "Chưa tra cứu";
+        phone.TextChanged += (_, _) =>
+        {
+            sale.Phone = phone.Text;
+            member.Text = phone.Text == "" ? "Khách lẻ" : "Chưa tra cứu";
+        };
         phone.KeyDown += async (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
@@ -115,9 +127,19 @@ internal sealed class FormPOS : WorkspaceForm
             await RunAsync(LookupAsync);
         };
         lookup.Click += async (_, _) => await RunAsync(LookupAsync);
-        cash.TextChanged += (_, _) => CalculateChange();
+        cash.TextChanged += (_, _) =>
+        {
+            sale.Cash = cash.Text;
+            CalculateChange();
+        };
+        phone.Text = sale.Phone;
+        cash.Text = sale.Cash;
         pay.Click += async (_, _) => await PayAsync();
-        Shown += (_, _) => barcode.Focus();
+        Shown += async (_, _) =>
+        {
+            if (phone.Text.Length == 10) await RunAsync(LookupAsync);
+            barcode.Focus();
+        };
         RefreshCart();
     }
 

@@ -21,7 +21,6 @@ namespace MiniSupermarket.WinForms
 
                 using var main = new FormMainShell();
                 var result = main.ShowDialog();
-                ApiClientService.Logout();
                 if (result != DialogResult.Retry)
                     return;
             }

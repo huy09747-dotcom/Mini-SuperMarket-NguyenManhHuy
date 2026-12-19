@@ -6,6 +6,9 @@ namespace MiniSupermarket.API.Models;
 public class Order
 {
     public int OrderId { get; set; }
+    // Chỉ API thanh toán ghi chi tiết. Không nhận nội dung này từ form hóa đơn thủ công.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ReceiptJson { get; set; }
     [Required, StringLength(40)]
     public string OrderNumber { get; set; } = "";
     public int? CustomerId { get; set; }

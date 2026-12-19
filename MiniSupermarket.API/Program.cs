@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using MiniSupermarket.API.Services;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
@@ -30,7 +31,7 @@ var tokenSettings = new TokenValidationParameters
 builder.Services.AddSingleton(tokenSettings);
 builder.Services.AddSingleton<StoreFiles>();
 builder.Services.AddSingleton<AccountStore>();
-builder.Services.AddSingleton<ReceiptStore>();
+builder.Services.AddMemoryCache();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -42,7 +43,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var principal = context.Principal!;
                 var account = context.HttpContext.RequestServices.GetRequiredService<AccountStore>()
                     .Find(principal.Identity?.Name);
+                var sessions = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
                 if (account is not { IsActive: true } || !principal.IsInRole(account.Role) ||
+                    principal.FindFirst("login_id")?.Value is not { } loginId ||
+                    !sessions.TryGetValue<string>(loginId, out var username) || username != account.Username ||
                     principal.FindFirst("session")?.Value != account.SessionId.ToString())
                     context.Fail("Phiên đăng nhập đã hết hiệu lực.");
                 return Task.CompletedTask;
@@ -71,6 +75,14 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("ImportLegacyReceipts"))
+{
+    using var scope = app.Services.CreateScope();
+    var count = await ReceiptStore.ImportLegacyAsync(scope.ServiceProvider.GetRequiredService<SupermarketDbContext>(),
+        scope.ServiceProvider.GetRequiredService<StoreFiles>());
+    Console.WriteLine($"Đã nhập chi tiết {count} hóa đơn POS cũ.");
+    return;
+}
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

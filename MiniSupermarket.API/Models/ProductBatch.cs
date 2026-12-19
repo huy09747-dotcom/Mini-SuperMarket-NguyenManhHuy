@@ -6,6 +6,8 @@ namespace MiniSupermarket.API.Models;
 public class ProductBatch
 {
     public int BatchId { get; set; }
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = [];
     [Required, StringLength(40)]
     public string BatchCode { get; set; } = "";
     public int ProductId { get; set; }

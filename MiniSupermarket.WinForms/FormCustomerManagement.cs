@@ -4,7 +4,8 @@ namespace MiniSupermarket.WinForms;
 
 public partial class FormCustomerManagement : WorkspaceForm
 {
-
+    private bool CanManageMembership => SessionManager.CurrentRole == "Admin";
+    private CustomerDto? selectedCustomer;
 
     public FormCustomerManagement()
     {
@@ -21,7 +22,9 @@ public partial class FormCustomerManagement : WorkspaceForm
     private async void FormCustomerManagement_Load(object? sender, EventArgs e)
     {
         Text = $"Snack & Drink 24h – Quản lý khách hàng – Quyền hiện tại: {SessionManager.CurrentRole}";
-        btnDelete.Enabled = SessionManager.CurrentRole == "Admin";
+        txtRewardPoints.ReadOnly = !CanManageMembership;
+        cboMembershipRank.Enabled = CanManageMembership;
+        btnDelete.Enabled = CanManageMembership;
         btnDelete.Visible = btnDelete.Enabled;
         await RunAsync(() => LoadCustomersAsync());
     }
@@ -47,7 +50,13 @@ public partial class FormCustomerManagement : WorkspaceForm
             : $"customers/search?keyword={Uri.EscapeDataString(keyword)}";
         dgvCustomers.DataSource = await ApiClientService.Client.GetFromJsonAsync<List<CustomerDto>>(url);
         dgvCustomers.ClearSelection();
+        selectedCustomer = null;
         txtCustomerId.Clear();
+        txtCustomerName.Clear();
+        txtPhoneNumber.Clear();
+        txtAddress.Clear();
+        txtRewardPoints.Text = "0";
+        cboMembershipRank.SelectedIndex = 0;
     }
 
     private void dgvCustomers_CellClick(object? sender, DataGridViewCellEventArgs e)
@@ -57,6 +66,7 @@ public partial class FormCustomerManagement : WorkspaceForm
             return;
         }
 
+        selectedCustomer = customer;
         txtCustomerId.Text = customer.CustomerId.ToString();
         txtCustomerName.Text = customer.CustomerName;
         txtPhoneNumber.Text = customer.PhoneNumber;
@@ -101,13 +111,15 @@ public partial class FormCustomerManagement : WorkspaceForm
             return;
         }
 
-        var customer = new CustomerDto
+        var customer = new
         {
             CustomerName = txtCustomerName.Text.Trim(),
             PhoneNumber = txtPhoneNumber.Text.Trim(),
             Address = txtAddress.Text.Trim(),
-            RewardPoints = points,
-            MembershipRank = cboMembershipRank.Text
+            RewardPoints = CanManageMembership && (!id.HasValue || selectedCustomer?.RewardPoints != points)
+                ? (int?)points : null,
+            MembershipRank = CanManageMembership && (!id.HasValue || selectedCustomer?.MembershipRank != cboMembershipRank.Text)
+                ? cboMembershipRank.Text : null
         };
         using var response = id.HasValue
             ? await ApiClientService.Client.PutAsJsonAsync($"customers/{id}", customer)
@@ -147,13 +159,7 @@ public partial class FormCustomerManagement : WorkspaceForm
             return;
         }
 
-        response.EnsureSuccessStatusCode();
-        txtCustomerId.Clear();
-        txtCustomerName.Clear();
-        txtPhoneNumber.Clear();
-        txtAddress.Clear();
-        txtRewardPoints.Text = "0";
-        cboMembershipRank.SelectedIndex = 0;
+        await RecordEditor.CheckResponse(response);
         txtKeyword.Clear();
         MessageBox.Show(this, successMessage);
         await LoadCustomersAsync();

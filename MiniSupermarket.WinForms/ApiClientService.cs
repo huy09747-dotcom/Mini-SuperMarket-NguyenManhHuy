@@ -10,10 +10,23 @@ internal static class ApiClientService
 
     private record LoginResult(string Token, string Role, string Username, string FullName);
 
-    public static void Logout()
+    public static async Task<bool> LogoutAsync()
     {
-        Client.DefaultRequestHeaders.Authorization = null;
-        SessionManager.Clear();
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var response = await Client.PostAsync("auth/logout", null, timeout.Token);
+            return response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Unauthorized;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            Client.DefaultRequestHeaders.Authorization = null;
+            SessionManager.Clear();
+        }
     }
 
     public static async Task<bool> LoginAsync(string username, string password)

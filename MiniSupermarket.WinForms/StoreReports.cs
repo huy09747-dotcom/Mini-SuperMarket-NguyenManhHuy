@@ -7,7 +7,12 @@ internal static class StoreReports
 {
     private record Brand(int BrandId, string BrandName, string? Description, int ProductCount);
     private record Batch(int BatchId, int ProductId, string BatchCode, string ProductName, DateOnly ManufactureDate,
-        DateOnly ExpiryDate, int Quantity, decimal ImportPrice);
+        DateOnly ExpiryDate, int Quantity, decimal ImportPrice, string RowVersion)
+    {
+        public string Status => ExpiryDate < DateOnly.FromDateTime(DateTime.Today) ? "Hết hạn"
+            : ManufactureDate > DateOnly.FromDateTime(DateTime.Today) ? "Chưa sản xuất"
+            : Quantity == 0 ? "Hết hàng" : "Còn hạn";
+    }
     private record Order(int OrderId, int? CustomerId, string OrderNumber, DateTime OrderDate, string CustomerName, decimal TotalAmount,
         decimal Discount, decimal FinalAmount, string PaymentMethod, string Status);
 
@@ -32,6 +37,7 @@ internal static class StoreReports
         var form = new ReportForm<Batch>("Lô hàng", "productbatches", "Tìm mã lô hoặc tên sản phẩm",
             b => $"{b.BatchCode} {b.ProductName}", b => b.BatchId, async (editor, b) =>
             {
+                if (b != null) editor.Hidden("rowVersion", b.RowVersion);
                 editor.Input("batchCode", "Mã lô", b?.BatchCode, 40);
                 await editor.Lookup("product", "Sản phẩm", "products", b?.ProductId);
                 editor.Date("manufactureDate", "Ngày sản xuất", b?.ManufactureDate.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today);
@@ -43,6 +49,16 @@ internal static class StoreReports
         form.AddColumn(nameof(Batch.ProductName), "Sản phẩm", 230);
         form.AddColumn(nameof(Batch.ManufactureDate), "Ngày sản xuất", 115, "dd/MM/yyyy");
         form.AddColumn(nameof(Batch.ExpiryDate), "Hạn sử dụng", 115, "dd/MM/yyyy");
+        form.AddColumn(nameof(Batch.Status), "Trạng thái", 100);
+        form.Grid.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex < 0 || form.Grid.Rows[e.RowIndex].DataBoundItem is not Batch batch ||
+                batch.ExpiryDate >= DateOnly.FromDateTime(DateTime.Today)) return;
+            e.CellStyle!.ForeColor = Ui.Red;
+            e.CellStyle.BackColor = Color.FromArgb(255, 232, 232);
+            e.CellStyle.SelectionBackColor = Ui.Red;
+            e.CellStyle.SelectionForeColor = Color.White;
+        };
         form.AddColumn(nameof(Batch.Quantity), "Số lượng", 85);
         form.AddColumn(nameof(Batch.ImportPrice), "Giá nhập (đ)", 115, "N0");
         return form;
@@ -84,6 +100,7 @@ internal class ReportForm<T> : WorkspaceForm where T : class
         AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize
     };
+    internal DataGridView Grid => grid;
     private readonly TextBox search = new() { Width = 320 };
     private readonly Button reload = new() { Text = "Tải lại", AutoSize = true };
     private readonly Label count = new() { AutoSize = true, Anchor = AnchorStyles.Left };
@@ -118,7 +135,8 @@ internal class ReportForm<T> : WorkspaceForm where T : class
         Ui.Style(add, Ui.Teal);
         Ui.Style(update);
         Ui.Style(delete, Ui.Red);
-        update.Enabled = delete.Enabled = CanEdit;
+        update.Enabled = add.Enabled = CanEdit;
+        delete.Visible = delete.Enabled = SessionManager.CurrentRole == "Admin";
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         Controls.Add(grid);
         Controls.Add(toolbar);
@@ -177,6 +195,7 @@ internal class ReportForm<T> : WorkspaceForm where T : class
 
     private async Task DeleteAsync(T row)
     {
+        if (SessionManager.CurrentRole != "Admin") return;
         var warning = endpoint == "products" ? " Các lô hàng của sản phẩm cũng sẽ bị xóa." : "";
         if (MessageBox.Show(this, $"Xóa {searchText(row)}?{warning}", title, MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
