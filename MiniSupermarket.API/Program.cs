@@ -1,3 +1,4 @@
+using MiniSupermarket.API.Services;
 using Microsoft.EntityFrameworkCore;
 using MiniSupermarket.API.Data;
 using System.Security.Cryptography;
@@ -27,8 +28,27 @@ var tokenSettings = new TokenValidationParameters
     ClockSkew = TimeSpan.Zero
 };
 builder.Services.AddSingleton(tokenSettings);
+builder.Services.AddSingleton<StoreFiles>();
+builder.Services.AddSingleton<AccountStore>();
+builder.Services.AddSingleton<ReceiptStore>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options => options.TokenValidationParameters = tokenSettings);
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = tokenSettings;
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var principal = context.Principal!;
+                var account = context.HttpContext.RequestServices.GetRequiredService<AccountStore>()
+                    .Find(principal.Identity?.Name);
+                if (account is not { IsActive: true } || !principal.IsInRole(account.Role) ||
+                    principal.FindFirst("session")?.Value != account.SessionId.ToString())
+                    context.Fail("Phiên đăng nhập đã hết hiệu lực.");
+                return Task.CompletedTask;
+            }
+        };
+    });
 builder.Services.AddAuthorization();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

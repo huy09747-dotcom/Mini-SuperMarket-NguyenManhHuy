@@ -2,22 +2,27 @@ using System.Net.Http.Json;
 
 namespace MiniSupermarket.WinForms;
 
-public partial class FormCustomerManagement : Form
+public partial class FormCustomerManagement : WorkspaceForm
 {
 
-    private bool _busy;
 
     public FormCustomerManagement()
     {
         InitializeComponent();
         cboMembershipRank.SelectedIndex = 0;
+        Ui.Style(btnAdd, Ui.Teal);
+        Ui.Style(btnDelete, Ui.Red);
+        Ui.Style(btnLoad);
+        Ui.Style(btnSearch);
+        Ui.Style(btnUpdate);
+        Ui.StyleGrid(dgvCustomers);
     }
 
     private async void FormCustomerManagement_Load(object? sender, EventArgs e)
     {
         Text = $"Snack & Drink 24h – Quản lý khách hàng – Quyền hiện tại: {SessionManager.CurrentRole}";
         btnDelete.Enabled = SessionManager.CurrentRole == "Admin";
-        btnDelete.Text = btnDelete.Enabled ? "Xóa" : "Xóa (chỉ Admin)";
+        btnDelete.Visible = btnDelete.Enabled;
         await RunAsync(() => LoadCustomersAsync());
     }
 
@@ -154,31 +159,6 @@ public partial class FormCustomerManagement : Form
         await LoadCustomersAsync();
     }
 
-    private async Task RunAsync(Func<Task> action)
-    {
-        if (_busy)
-        {
-            return;
-        }
-
-        _busy = true;
-        try
-        {
-            await action();
-        }
-        catch (HttpRequestException ex)
-        {
-            MessageBox.Show(this, $"Không thể hoàn tất yêu cầu API. {ex.Message}", "Lỗi");
-        }
-        catch (TaskCanceledException)
-        {
-            MessageBox.Show(this, "API không phản hồi kịp. Vui lòng thử lại.", "Lỗi");
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
 }
 
 public class CustomerDto

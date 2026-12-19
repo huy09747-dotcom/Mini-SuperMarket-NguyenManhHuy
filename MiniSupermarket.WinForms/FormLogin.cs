@@ -13,19 +13,37 @@ public class FormLogin : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        var layout = new TableLayoutPanel { AutoSize = true, Padding = new Padding(18), ColumnCount = 2, RowCount = 3 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 210));
-        layout.Controls.Add(new Label { Text = "Tài khoản", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
-        layout.Controls.Add(txtUser, 1, 0);
-        layout.Controls.Add(new Label { Text = "Mật khẩu", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
-        layout.Controls.Add(txtPass, 1, 1);
-        layout.Controls.Add(btnLogin, 1, 2);
-        Controls.Add(layout);
+        BackColor = Color.White;
+        ClientSize = new Size(420, 424);
+        var logo = Ui.Label("Snack & Drink 24h", 19, true, Color.FromArgb(255, 201, 102));
+        logo.BackColor = Ui.Navy;
+        logo.Dock = DockStyle.Top;
+        logo.Height = 86;
+        logo.Padding = new Padding(32, 0, 0, 0);
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(30, 16, 30, 22) };
+        void Add(Control control, int height)
+        {
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            layout.Controls.Add(control, 0, layout.RowCount++);
+        }
+        txtPass.MaxLength = 128;
+        txtUser.MaxLength = 32;
+        txtUser.Font = txtPass.Font = new Font("Segoe UI", 12);
+        txtUser.PlaceholderText = "Tên đăng nhập";
+        txtPass.PlaceholderText = "Mật khẩu";
+        Ui.Style(btnLogin, Ui.Teal);
+        btnLogin.Dock = DockStyle.Fill;
+        btnLogin.Font = new Font("Segoe UI", 11, FontStyle.Bold);
+        Add(Ui.Label("Đăng nhập ca làm việc", 14, true), 50);
+        Add(Ui.Label("Tài khoản"), 34);
+        Add(txtUser, 44);
+        Add(Ui.Label("Mật khẩu"), 34);
+        Add(txtPass, 57);
+        Add(btnLogin, 52);
+        Controls.AddRange([layout, logo]);
         AcceptButton = btnLogin;
         btnLogin.Click += Login_Click;
+        FormClosing += (_, e) => e.Cancel = !btnLogin.Enabled && DialogResult != DialogResult.OK;
     }
 
     private async void Login_Click(object? sender, EventArgs e)
@@ -42,7 +60,7 @@ public class FormLogin : Form
             if (await ApiClientService.LoginAsync(txtUser.Text.Trim(), txtPass.Text))
                 DialogResult = DialogResult.OK;
             else
-                MessageBox.Show(this, "Sai tài khoản hoặc mật khẩu.");
+                MessageBox.Show(this, "Sai thông tin đăng nhập hoặc tài khoản đã bị khóa.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException)
         {

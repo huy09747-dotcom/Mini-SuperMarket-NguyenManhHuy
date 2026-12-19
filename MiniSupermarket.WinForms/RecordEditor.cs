@@ -3,31 +3,34 @@ using System.Text.Json;
 
 namespace MiniSupermarket.WinForms;
 
-internal sealed class RecordEditor : Form
+internal sealed class RecordEditor : UserControl
 {
-    private readonly TableLayoutPanel fields = new() { AutoSize = true, ColumnCount = 2, Padding = new Padding(16) };
+    private readonly FlowLayoutPanel fields = new() { Dock = DockStyle.Fill, AutoScroll = true,
+        FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12, 6, 0, 8) };
     private readonly Dictionary<string, Func<object?>> values = new();
-    private readonly Button save = new() { Text = "Lưu", AutoSize = true };
-    private bool saving;
+    public Button Save { get; } = Ui.Button("Lưu", Ui.Teal);
+    public Button Cancel { get; } = Ui.Button("Hủy");
 
-    public RecordEditor()
+    public RecordEditor(string title)
     {
-        AutoSize = true;
-        AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        StartPosition = FormStartPosition.CenterParent;
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = MinimizeBox = false;
-        Controls.Add(fields);
-        FormClosing += (_, e) => e.Cancel = saving;
+        Width = 330;
+        Dock = DockStyle.Right;
+        BackColor = Color.White;
+        var heading = Ui.Label(title, 12, true);
+        heading.Dock = DockStyle.Top;
+        heading.Height = 45;
+        heading.Padding = new Padding(12, 0, 0, 0);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 53, Padding = new Padding(12, 5, 0, 0) };
+        actions.Controls.AddRange([Save, Cancel]);
+        Controls.AddRange([fields, heading, actions]);
     }
 
     private void Add(string key, string label, Control control, Func<object?> read)
     {
         control.Name = key;
-        control.Width = 310;
-        var row = fields.RowCount++;
-        fields.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row);
-        fields.Controls.Add(control, 1, row);
+        control.Width = 276;
+        fields.Controls.Add(new Label { Text = label, AutoSize = true, ForeColor = Ui.Muted });
+        fields.Controls.Add(control);
         values.Add(key, read);
     }
 
@@ -88,39 +91,13 @@ internal sealed class RecordEditor : Form
         });
     }
 
-    public bool Edit(IWin32Window owner, string title, string endpoint, int? id)
+    public async Task SaveAsync(string endpoint, int? id)
     {
-        Text = (id.HasValue ? "Sửa – " : "Thêm – ") + title;
-        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var buttons = new FlowLayoutPanel { AutoSize = true };
-        buttons.Controls.AddRange([save, cancel]);
-        fields.Controls.Add(buttons, 1, fields.RowCount++);
-        CancelButton = cancel;
-        AcceptButton = save;
-        save.Click += async (_, _) =>
-        {
-            try
-            {
-                var payload = values.ToDictionary(x => x.Key, x => x.Value());
-                saving = true;
-                fields.Enabled = false;
-                using var response = id.HasValue
-                    ? await ApiClientService.Client.PutAsJsonAsync($"{endpoint}/{id}", payload)
-                    : await ApiClientService.Client.PostAsJsonAsync(endpoint, payload);
-                await CheckResponse(response);
-                DialogResult = DialogResult.OK;
-            }
-            catch (Exception ex) when (ex is InvalidDataException or HttpRequestException or TaskCanceledException)
-            {
-                MessageBox.Show(this, ex.Message, "Chưa lưu được dữ liệu");
-            }
-            finally
-            {
-                saving = false;
-                fields.Enabled = true;
-            }
-        };
-        return ShowDialog(owner) == DialogResult.OK;
+        var payload = values.ToDictionary(x => x.Key, x => x.Value());
+        using var response = id.HasValue
+            ? await ApiClientService.Client.PutAsJsonAsync($"{endpoint}/{id}", payload)
+            : await ApiClientService.Client.PostAsJsonAsync(endpoint, payload);
+        await CheckResponse(response);
     }
 
     public static async Task CheckResponse(HttpResponseMessage response)

@@ -8,7 +8,7 @@ internal static class ApiClientService
 {
     public static HttpClient Client { get; } = new() { BaseAddress = new Uri("https://localhost:7213/api/") };
 
-    private record LoginResult(string Token, string Role);
+    private record LoginResult(string Token, string Role, string Username, string FullName);
 
     public static void Logout()
     {
@@ -27,7 +27,7 @@ internal static class ApiClientService
         if (login is null || string.IsNullOrWhiteSpace(login.Token) || string.IsNullOrWhiteSpace(login.Role))
             throw new InvalidDataException("API trả về thông tin đăng nhập không đầy đủ.");
 
-        SessionManager.Start(login.Token, login.Role);
+        SessionManager.Start(login.Token, login.Role, login.Username, login.FullName);
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", SessionManager.JwtToken);
         return true;
     }

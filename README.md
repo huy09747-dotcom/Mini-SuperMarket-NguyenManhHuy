@@ -1,131 +1,119 @@
 # Siêu thị Mini Snack & Drink 24h
 
-**Đề tài:** Thiết kế Hệ thống Quản lý Bán lẻ ứng dụng Lập trình Bất đồng bộ trong .NET Core -- Siêu thị Mini Snack & Drink 24h.
+**Buổi 4 · Giao diện WinForms một cửa sổ, bán hàng POS và phân quyền**
 
-Nhân viên dùng WinForms để quản lý nhóm đồ ăn vặt, nước uống và khách hàng thành viên. Các thao tác đăng nhập, tải, tìm kiếm và cập nhật dữ liệu gọi Web API qua HTTP bằng async/await để giao diện có thể tiếp tục xử lý trong lúc chờ phản hồi.
+Đề tài **Thiết kế Hệ thống Quản lý Bán lẻ ứng dụng Lập trình Bất đồng bộ trong .NET Core — Siêu thị Mini Snack & Drink 24h**.
 
-> **Môn học:** Lập trình Ứng dụng .NET Core (Mã môn: 229162)  
-> **Bài thực hành:** Buổi 1 – Xây dựng RESTful Web API (In-Memory) & Kết nối WinForms Client (CRUD)
+Nguyễn Mạnh Huy · MSSV 2124110339 · Lớp CCQ2411E · Lập trình Ứng dụng .NET Core (229162)
 
----
+Các nhánh `Buoi01`, `Buoi02`, `Buoi03`, `Buoi04` lưu từng buổi thực hành. Buổi 4 kế thừa API, dữ liệu SQL Server, JWT và các màn hình quản lý của Buổi 3.
 
-## 🏗️ 1. Mô hình Kiến trúc Hệ thống (Client - Server)
-Dự án được tổ chức theo mô hình phân tầng chuẩn mực gồm 2 project độc lập trong cùng một Solution:
-* **`MiniSupermarket.API` (Backend):** Dự án ASP.NET Core Web API (.NET 9.0) chịu trách nhiệm quản lý dữ liệu, xử lý nghiệp vụ và cung cấp các RESTful API chuẩn hóa (GET, POST, PUT, DELETE, Search).
-* **`MiniSupermarket.WinForms` (Frontend Client):** Ứng dụng Windows Forms (.NET 9.0) đóng vai trò giao diện quản lý tại quầy, sử dụng `HttpClient` và `System.Net.Http.Json` để giao tiếp với Web API và hiển thị dữ liệu trực quan lên `DataGridView`.
+## Chạy bằng Visual Studio
 
----
+1. Mở `Mini-SuperMarket-NguyenManhHuy.sln` trên Windows với .NET 9 SDK, Windows Forms, ASP.NET Core và SQL Server LocalDB. Chọn nhánh `Buoi04`.
+2. Nếu đã có database Buổi 3 với đủ 6 bảng, dùng ngay dữ liệu đó. Trên máy mới, đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Năm migration của Buổi 3 khởi tạo dữ liệu mẫu.
+3. Chọn profile **https** cho API. Trong **Solution → Properties → Startup Project → Multiple startup projects**, đặt cả `MiniSupermarket.API` và `MiniSupermarket.WinForms` thành **Start**, đặt API trước WinForms. Bấm **Apply → OK → F5**.
+4. Chờ API sẵn sàng ở [Swagger](https://localhost:7213/swagger) rồi đăng nhập WinForms. Nếu API vừa khởi động lại, đăng nhập lại để nhận JWT mới.
 
-## 🛠️ 2. Công nghệ & Công cụ Sử dụng
-* **Ngôn ngữ lập trình:** C# (.NET 9.0)
-* **Backend:** ASP.NET Core Web API, EF Core 9, SQL Server LocalDB, LINQ
-* **Frontend:** Windows Forms App (.NET 9.0), `System.Net.Http.Json`
-* **Kiểm thử API:** Swagger UI (`Swashbuckle.AspNetCore`)
-* **Môi trường phát triển:** Visual Studio 2022 / 2026
+Có thể chạy từ thư mục solution bằng hai cửa sổ PowerShell. Cửa sổ thứ nhất chạy API.
 
----
-
-## 📂 3. Cấu trúc Solution & Các phân hệ đã hoàn thành
-```text
-Mini-SuperMarket-hotensinhvien/
-│
-├── MiniSupermarket.API/                # Dự án Backend Web API
-│   ├── Models/
-│   │   ├── Category.cs                 # Thực thể Nhóm hàng hóa
-│   │   └── Customer.cs                 # Thực thể Khách hàng thân thiết
-│   ├── Controllers/
-│   │   ├── CategoriesController.cs     # API CRUD & Tìm kiếm Nhóm hàng
-│   │   └── CustomersController.cs      # API CRUD, Tìm kiếm & Kiểm tra trùng SĐT
-│   └── Program.cs                      # Cấu hình dịch vụ & Swagger UI
-│
-├── MiniSupermarket.WinForms/           # Dự án Frontend Windows Forms
-│   ├── FormCategoryManagement.cs       # Giao diện Quản lý Nhóm hàng (CRUD & Search)
-│   └── FormCustomerManagement.cs       # Giao diện Quản lý Khách hàng (CRUD & Search)
-│
-└── README.md                           # Tài liệu mô tả dự án
+```powershell
+dotnet run --project MiniSupermarket.API --launch-profile https
 ```
 
-## 4. Hướng dẫn Chạy và Kiểm thử Dự án
+Cửa sổ thứ hai chạy WinForms.
 
-### Cách chạy đồng thời cả 2 Project trên Visual Studio
+```powershell
+dotnet run --project MiniSupermarket.WinForms
+```
 
-1. Mở tệp .sln bằng **Visual Studio**.
-2. Nhấp chuột phải vào tên **Solution** (trên cùng)  chọn **Properties**.
-3. Chọn mục **Startup Project**  tích chọn **Multiple startup projects**.
-4. Thiết lập cột **Action** cho cả 2 project thành **Start**:
-   - MiniSupermarket.API  **Start**
-   - MiniSupermarket.WinForms  **Start**
-5. Nhấn **Apply**  **OK**, sau đó nhấn **F5** để khởi chạy đồng thời Web API (Swagger UI) và giao diện WinForms.
+## Tài khoản thực hành và phân quyền
 
-**Lưu ý:** Đảm bảo số cổng (Port) trong BaseAddress (ví dụ: [https://localhost:7213/api/](https://localhost:7213/api/)) tại ApiClientService.cs trùng khớp với cổng HTTPS đang chạy của MiniSupermarket.API.
+Mật khẩu ban đầu của cả 15 tài khoản là `123456`. Chỉ dùng bộ tài khoản này trong môi trường thực hành **Development**. Dùng `admin01` và `cashier01` thay cho các tên đăng nhập cũ của Buổi 3.
 
-## Buổi 2 – Xác thực JWT và phân quyền
+| Vai trò | Tài khoản | Màn hình khi đăng nhập | Menu được mở |
+| --- | --- | --- | --- |
+| Admin (4) | `admin01`, `admin02`, `admin_backup`, `supervisor` | Danh mục | POS, Danh mục, Sản phẩm, Khách hàng, Báo cáo, Tài khoản |
+| Cashier (6) | `cashier01` đến `cashier06` | Bán hàng POS | POS, Khách hàng |
+| Warehouse (5) | `ware01` đến `ware05` | Sản phẩm | Danh mục, Sản phẩm |
 
-Chạy API với profile **https** và môi trường **Development**. Khi chạy đồng thời hai project, WinForms mở FormLogin. AuthController cấp token HS256 có thời hạn 2 giờ. SessionManager lưu token và vai trò trong bộ nhớ; ApiClientService gửi Bearer token cho các thao tác danh mục và khách hàng. Trong Development, API sinh khóa ký mới mỗi lần chạy nếu chưa cấu hình JwtSettings:Secret, nên cần đăng nhập lại sau khi khởi động lại API.
+| Nghiệp vụ | Admin | Cashier | Warehouse |
+| --- | --- | --- | --- |
+| Xem, tìm, thêm, sửa, xóa danh mục và sản phẩm | Có | Không | Có |
+| Thương hiệu và lô hàng trong Sản phẩm | Có | Không | Có |
+| Tra mã vạch tại POS và thanh toán | Có | Có | Không |
+| Tra cứu, thêm và sửa khách hàng | Có | Có | Không |
+| Xóa khách hàng | Có | Không | Không |
+| Báo cáo doanh thu và quản lý hóa đơn | Có | Không | Không |
+| Tạo tài khoản, đặt lại mật khẩu, khóa và mở khóa | Có | Không | Không |
 
-### Thử trên Swagger
+Thu ngân có thể lấy thông tin bán hàng theo mã vạch tại POS. API chặn thu ngân mở danh sách quản lý kho hoặc sửa giá. Hóa đơn POS đã thanh toán được giữ nguyên để khớp với tồn kho và điểm đã cộng. Admin vẫn có thể thêm, sửa và xóa hóa đơn nhập thủ công.
 
-Mở https://localhost:7213/swagger. Gọi POST /api/auth/login với username và password. Hai tài khoản mẫu là admin và cashier, cùng mật khẩu 123456. Bấm **Authorize**, dán riêng giá trị token. Khi đổi vai trò hãy bấm **Logout** trong hộp Authorize rồi nhập token mới.
+## Kiến trúc WinForms
 
-| Thao tác | Kết quả |
+`FormLogin` gửi yêu cầu bất đồng bộ đến `POST /api/auth/login`. `ApiClientService` gửi JWT qua Bearer header, `SessionManager` giữ tên đăng nhập, họ tên và vai trò trong bộ nhớ. JWT có thời hạn 2 giờ. Khi người dùng đăng xuất, `Program.cs` xóa thông tin phiên và Bearer header rồi mở lại màn hình đăng nhập.
+
+`FormMainShell` có thanh bên `panelSidebar`, thanh tiêu đề và thông tin nhân viên `panelTopHeader` cùng vùng `panelMainContent`. Khi chuyển menu, chương trình đóng và giải phóng form trước, làm nổi bật nút đã chọn, cập nhật tiêu đề và nhúng form con bằng `TopLevel = false`, `FormBorderStyle.None`, `DockStyle.Fill`. Giỏ hàng được giữ trong phiên khi chuyển sang màn hình Khách hàng.
+
+| Form con | Chức năng |
 | --- | --- |
-| Chưa đăng nhập, GET /api/categories hoặc /api/customers | 401 |
-| Đăng nhập sai mật khẩu | 401 |
-| Cashier gọi GET /api/categories/staff-pos | 200 |
-| Cashier gọi GET /api/categories/admin-dashboard | 403 |
-| Admin gọi GET /api/categories/admin-dashboard | 200 |
-| Cashier gửi POST /api/customers có số điện thoại 12345 hoặc điểm âm | 400 |
-| Cashier thêm khách hợp lệ rồi gọi DELETE /api/customers/{id} với ID vừa tạo | 201 khi thêm, 403 khi xóa |
-| Admin xóa cùng ID | 204 |
+| `FormPOS` | Nhập hoặc quét mã, gộp sản phẩm trùng, điều chỉnh số lượng, tra khách, tính tiền thừa, thanh toán F9 và hủy giỏ |
+| `FormCategoryManagement` | Quản lý và tìm kiếm danh mục |
+| `FormProductManagement` | Tìm theo tên, mã vạch hoặc hãng, lọc nhóm, quản lý giá và tồn kho |
+| `FormCustomerManagement` | Tìm theo tên hoặc điện thoại, quản lý thông tin và điểm thành viên |
+| `FormQuickReport` | Xem số hóa đơn, doanh thu thực thu và mặt hàng bán chạy theo ngày |
+| `FormUserManagement` | Quản lý tài khoản và chọn vai trò khi tạo |
+| `StoreReports` và `RecordEditor` | Nhúng Thương hiệu, Lô hàng trong Sản phẩm và Hóa đơn trong Báo cáo. Bấm Thêm hoặc chọn dòng rồi bấm Sửa để nhập liệu ngay bên phải bảng |
 
-Dữ liệu mẫu để thêm khách thử nghiệm:
+`FormMainShell` ẩn các nút ngoài quyền và kiểm tra lại vai trò khi mở form. Riêng báo cáo còn kiểm tra quyền trước khi tải dữ liệu. API kiểm tra vai trò độc lập qua `[Authorize]`. Khóa hoặc đặt lại mật khẩu làm mất hiệu lực các JWT đã cấp cho tài khoản đó. Admin không thể tự khóa mình.
 
-```json
-{ "customerName": "Khách Hàng Tiềm Năng", "phoneNumber": "0901234567", "rewardPoints": 10 }
-```
+## Lưu dữ liệu với đúng 6 bảng nghiệp vụ
 
-### Thử trên WinForms
+API dùng EF Core 9 trên `(localdb)\MSSQLLocalDB`, database `NguyenManhHuyMiniSupermarketDb`, Windows Authentication. Chuỗi kết nối nằm trong `MiniSupermarket.API/appsettings.json`. Buổi 4 giữ nguyên cấu trúc cũ, không thêm migration.
 
-Đăng nhập cashier, thử tải, tìm, thêm danh mục và kiểm tra nút sửa, xóa bị khóa rồi mở màn hình khách hàng. Kiểm tra tiêu đề ghi Cashier, danh sách tải được, thêm/sửa/tìm hoạt động và nút Xóa bị khóa. Chọn **Đăng xuất**, đăng nhập admin, chọn khách vừa thêm rồi xóa. Từ Buổi 3, nhóm hàng và khách hàng được lưu trong SQL Server.
+| Bảng | Dữ liệu |
+| --- | --- |
+| `Categories` | Nhóm hàng |
+| `Products` | Sản phẩm, mã vạch, giá và tồn kho |
+| `Customers` | Khách hàng, hạng thẻ và điểm |
+| `Brands` | Thương hiệu |
+| `ProductBatches` | Số lượng và hạn dùng của từng lô |
+| `Orders` | Hóa đơn, khách hàng, tổng tiền, giảm giá, thực thu, phương thức và trạng thái thanh toán |
 
-## Buổi 3 – SQL Server và EF Core Code-First
-
-API dùng Windows Authentication với instance SQL Server **(localdb)\MSSQLLocalDB**, database **NguyenManhHuyMiniSupermarketDb**. Có thể đổi DefaultConnection trong appsettings.json khi chạy trên máy khác.
-
-1. Trong Visual Studio, chọn MiniSupermarket.API làm Startup Project. Mở Tools → NuGet Package Manager → Package Manager Console và chọn Default project là MiniSupermarket.API.
-2. Chạy **Update-Database**. Năm migration đã có trong thư mục Migrations. InitialCreateDatabase tạo Categories, Products và 5 nhóm hàng Snack & Drink. AddCustomersTable tạo Customers với 3 khách mẫu và chỉ mục duy nhất cho số điện thoại. AddSnackDrinkCategories thêm 15 nhóm hàng, nâng tổng số nhóm mẫu lên 20. SeedSnackDrinkProducts loại 5 nhóm mẫu trống và nạp 15 sản phẩm vào 15 nhóm tương ứng. AddBrandsBatchesOrders bổ sung 15 thương hiệu, 15 lô hàng và 15 hóa đơn, đồng thời bổ sung khách hàng đến 15 dòng. Tên thương hiệu, liên hệ, giá, tồn kho và hóa đơn là dữ liệu mô phỏng.
-3. Chạy API với profile https và khởi động WinForms. Chọn **Sản phẩm** trên màn hình nhóm hàng để xem sản phẩm, lọc theo nhóm và tải lại dữ liệu. Admin và Cashier đều xem được qua GET /api/products. Đăng nhập bằng admin, thêm một nhóm hàng và một khách có số điện thoại mới. Tìm lại từng dòng rồi sửa mô tả nhóm hàng và điểm tích lũy của khách.
-4. Tắt cả API và WinForms, mở lại và đăng nhập. Kiểm tra các giá trị vừa sửa, sau đó thử xóa bản ghi thử nghiệm. Cashier được xem, tìm, thêm nhóm hàng và thêm/sửa khách. Chỉ Admin được sửa, xóa nhóm hàng, sửa, xóa sản phẩm và xóa khách hàng.
-5. Trong SSMS, kết nối cùng instance với Windows Authentication và chạy các truy vấn dưới đây để đối chiếu dữ liệu đã ghi từ Swagger hoặc WinForms.
+`__EFMigrationsHistory` là bảng kỹ thuật có sẵn của EF Core. Có thể kiểm tra trong SSMS bằng truy vấn sau.
 
 ```sql
 USE NguyenManhHuyMiniSupermarketDb;
-SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
-SELECT CategoryId, CategoryName, Description FROM dbo.Categories ORDER BY CategoryId;
-SELECT CustomerId, CustomerName, PhoneNumber, RewardPoints FROM dbo.Customers ORDER BY CustomerId;
-SELECT p.ProductName, b.BrandName, l.BatchCode, l.Quantity, l.ImportPrice, l.ExpiryDate
-FROM dbo.Products p
-JOIN dbo.Brands b ON b.BrandId = p.BrandId
-JOIN dbo.ProductBatches l ON l.ProductId = p.ProductId;
-SELECT o.OrderNumber, o.OrderDate, c.CustomerName, o.TotalAmount, o.Discount, o.FinalAmount, o.PaymentMethod
-FROM dbo.Orders o LEFT JOIN dbo.Customers c ON c.CustomerId = o.CustomerId
-ORDER BY o.OrderDate;
+SELECT name FROM sys.tables WHERE name <> '__EFMigrationsHistory' ORDER BY name;
+SELECT ProductName, Barcode, Price, StockQuantity FROM Products ORDER BY ProductId;
+SELECT OrderNumber, OrderDate, FinalAmount, Status FROM Orders ORDER BY OrderId DESC;
 ```
 
-SupermarketDbContext ánh xạ sáu bảng nghiệp vụ. Mỗi sản phẩm thuộc một nhóm hàng và có thể có nhiều lô. Số lượng trong lô mẫu lấy từ tồn kho lúc tạo dữ liệu. Khi xóa sản phẩm, các lô liên quan cũng bị xóa. Khi xóa khách hàng, hóa đơn được giữ lại với CustomerId trống. SQL Server tính FinalAmount bằng TotalAmount trừ Discount. Các API danh mục và khách hàng truy vấn và lưu bất đồng bộ. API hỗ trợ PUT và DELETE /api/products/{id} cho Admin.
+Để giữ nguyên 6 bảng, API lưu hai loại tệp trong `%LOCALAPPDATA%\MiniSupermarket\Buoi04` của tài khoản Windows chạy API. Có thể đổi thư mục qua cấu hình `StoreDataPath`.
 
-### Quản lý dữ liệu và đổi tài khoản
+- `accounts.json` chứa các tài khoản và mật khẩu đã băm bằng ASP.NET Core Identity PasswordHasher. API tự khởi tạo 15 tài khoản khi sử dụng lần đầu trong Development.
+- `receipts\` chứa chi tiết từng hóa đơn POS, gồm nhân viên, tiền nhận và các dòng sản phẩm. Báo cáo chỉ tính dòng khớp với hóa đơn đã ghi nhận trong SQL Server.
 
-Admin có thể tải lại, lọc, thêm, sửa và xóa trên cả sáu màn hình. Cashier có thể tải lại, lọc và thêm trên cả sáu màn hình, chỉ được sửa khách hàng và bị khóa quyền xóa. API kiểm tra vai trò khi nhận yêu cầu.
+Các tệp cục bộ này nằm ngoài Git. Khi chuyển máy, sao lưu cả thư mục dữ liệu cùng database nếu cần giữ tài khoản đã thay đổi và lịch sử bán theo sản phẩm. Các hóa đơn cũ chỉ có tổng tiền vẫn được tính vào doanh thu, nhưng không có dữ liệu để xếp hạng sản phẩm. Báo cáo hiển thị số hóa đơn có chi tiết.
 
-Trong Sản phẩm, Thương hiệu, Lô hàng và Hóa đơn, bấm **Thêm** để nhập dữ liệu hoặc chọn một dòng rồi bấm **Sửa** hay **Xóa**. Nhấn **Lưu** để ghi dữ liệu. Thêm lô sẽ cộng số lượng vào tồn kho, sửa lô điều chỉnh phần chênh lệch và xóa lô trừ số lượng của lô. Nếu nhập tồn kho bằng lô, đặt tồn ban đầu của sản phẩm mới bằng 0 để tránh tính hai lần.
+## Kiểm thử trong lớp
 
-Từ màn hình nhóm hàng, Admin và Cashier có thể chọn **Thương hiệu** để xem số sản phẩm theo hãng, **Lô hàng** để xem hạn sử dụng và giá nhập, hoặc **Hóa đơn** để xem khách hàng và số tiền đã thanh toán. Gõ vào ô tìm kiếm để lọc danh sách, xóa từ khóa để hiện tất cả hoặc bấm **Tải lại** để đọc dữ liệu mới từ API.
+### Bán hàng và xem báo cáo
 
-Đóng cửa sổ tra cứu rồi chọn **Đăng xuất** ở màn hình nhóm hàng để xóa phiên đăng nhập trên máy và đổi tài khoản. Đóng cửa sổ chính bằng nút X để thoát ứng dụng.
+1. Đăng nhập `cashier01`. Nhập `240000000001` và nhấn **Enter** hai lần. Với bộ mẫu gốc và lô còn hạn, giỏ có một dòng khoai tây lát phô mai, số lượng 2, tổng 30.000 đồng.
+2. Nhập `0901122334` rồi bấm **Tra cứu**, hoặc để trống nếu là khách lẻ. Nhập `50000` ở ô tiền khách đưa. Tiền thừa phải là 20.000 đồng.
+3. Nhấn **F9** hoặc **Thanh toán** để ghi giao dịch thật. API kiểm tra giá, số lượng, lô còn hạn và số tiền nhận. Hệ thống ưu tiên lô hết hạn sớm, ghi hóa đơn, trừ tồn kho và cộng 1 điểm cho mỗi 10.000 đồng trọn vẹn khi khách có thẻ. Các cập nhật SQL chạy trong cùng giao dịch.
+4. Đăng xuất, đăng nhập `admin01`, mở **Báo cáo → Tổng quan** và chọn ngày bán. So với trước khi bán, số hóa đơn tăng 1, doanh thu tăng 30.000 đồng. Mở **Hóa đơn** để tìm mã vừa ghi. Ngày 11/12/2026 của bộ mẫu ban đầu có 15 hóa đơn với tổng thực thu 561.000 đồng.
+5. Đăng nhập `ware01`, xem số lượng tại **Sản phẩm** và **Lô hàng**. Cả hai giảm 2. Kiểm tra không có nút POS, Khách hàng, Tài khoản hay Báo cáo.
+6. Thử giỏ trống, thiếu tiền, số điện thoại không tồn tại và số lượng lớn hơn tồn kho. Các lần thanh toán không hợp lệ không được tạo hóa đơn.
 
-## 👨‍💻 5. Tác giả
+### Tài khoản và phân quyền
 
-- **Họ tên sinh viên:** Nguyễn Mạnh Huy
-- **Mã sinh viên:** 2124110339
-- **Lớp học phần:** CCQ2411E
+1. Đăng nhập `admin01` và mở **Tài khoản**. Tạo thử một Cashier, chọn dòng mới và bấm **Khóa tài khoản**. Đăng xuất rồi kiểm tra tài khoản đó không đăng nhập được.
+2. Dùng Admin mở khóa tài khoản, nhập mật khẩu mới vào ô **Mật khẩu mới**, chọn dòng và bấm **Đặt lại mật khẩu**. Kiểm tra mật khẩu cũ bị từ chối.
+3. Trong Swagger, gọi `POST /api/auth/login`, sao chép giá trị `token` vào **Authorize**. Kiểm tra `GET /api/reports/daily?date=2026-12-11` trả 200 với Admin, 403 với Cashier và Warehouse, 401 nếu chưa đăng nhập.
+4. Để chạy 28 kiểm tra quyền tự động, giữ API đang chạy và mở PowerShell tại thư mục solution. Script dùng ba tài khoản mẫu với mật khẩu ban đầu, chỉ đăng nhập và đọc dữ liệu.
+
+```powershell
+.\tests\Test-Buoi04.ps1
+```

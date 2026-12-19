@@ -19,7 +19,7 @@ namespace MiniSupermarket.WinForms
                         return;
                 }
 
-                using var main = new FormCategoryManagement();
+                using var main = new FormMainShell();
                 var result = main.ShowDialog();
                 ApiClientService.Logout();
                 if (result != DialogResult.Retry)

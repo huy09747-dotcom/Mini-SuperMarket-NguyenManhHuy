@@ -8,7 +8,7 @@ using Microsoft.Data.SqlClient;
 namespace MiniSupermarket.API.Controllers;
 
 [ApiController]
-[Authorize(Roles = "Admin,Cashier")]
+[Authorize(Roles = "Admin,Warehouse")]
 [Route("api")]
 public class StoreReportsController(SupermarketDbContext db) : ControllerBase
 {
@@ -21,7 +21,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         return SaveAsync(brand, ct);
     }
 
-    [Authorize(Roles = "Admin"), HttpPut("brands/{id:int}"), Tags("Brands")]
+    [HttpPut("brands/{id:int}"), Tags("Brands")]
     public async Task<IActionResult> UpdateBrand(int id, Brand input, CancellationToken ct)
     {
         var brand = await db.Brands.FindAsync([id], ct);
@@ -31,14 +31,14 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         return await SaveAsync(null, ct);
     }
 
-    [Authorize(Roles = "Admin"), HttpDelete("brands/{id:int}"), Tags("Brands")]
+    [HttpDelete("brands/{id:int}"), Tags("Brands")]
     public async Task<IActionResult> DeleteBrand(int id, CancellationToken ct)
     {
         var removed = await db.Brands.Where(b => b.BrandId == id).ExecuteDeleteAsync(ct);
         return removed == 0 ? NotFound() : NoContent();
     }
 
-    [HttpPost("orders"), Tags("Orders")]
+    [Authorize(Roles = "Admin"), HttpPost("orders"), Tags("Orders")]
     public Task<IActionResult> CreateOrder(Order input, CancellationToken ct) => SaveOrder(null, input, ct);
 
     [Authorize(Roles = "Admin"), HttpPut("orders/{id:int}"), Tags("Orders")]
@@ -49,10 +49,14 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         if (input.OrderDate == default || input.Discount < 0 || input.Discount > input.TotalAmount)
             return BadRequest(new { message = "Kiểm tra ngày lập và số tiền giảm giá." });
         input.OrderNumber = input.OrderNumber.Trim();
+        if (input.OrderNumber.StartsWith("POS-", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Mã bắt đầu bằng POS- dành riêng cho giao dịch tại quầy." });
         if (id.HasValue)
         {
             var order = await db.Orders.FindAsync([id.Value], ct);
             if (order is null) return NotFound();
+            if (order.OrderNumber.StartsWith("POS-", StringComparison.OrdinalIgnoreCase))
+                return Conflict(new { message = "Không thể thay đổi hóa đơn đã thanh toán tại quầy." });
             input.OrderId = id.Value;
             db.Entry(order).CurrentValues.SetValues(input);
             return await SaveAsync(null, ct);
@@ -65,6 +69,8 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
     [Authorize(Roles = "Admin"), HttpDelete("orders/{id:int}"), Tags("Orders")]
     public async Task<IActionResult> DeleteOrder(int id, CancellationToken ct)
     {
+        if (await db.Orders.AnyAsync(o => o.OrderId == id && o.OrderNumber.StartsWith("POS-"), ct))
+            return Conflict(new { message = "Không thể xóa hóa đơn đã thanh toán tại quầy." });
         var removed = await db.Orders.Where(o => o.OrderId == id).ExecuteDeleteAsync(ct);
         return removed == 0 ? NotFound() : NoContent();
     }
@@ -72,10 +78,10 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
     [HttpPost("productbatches"), Tags("ProductBatches")]
     public Task<IActionResult> CreateBatch(ProductBatch input, CancellationToken ct) => ChangeBatch(null, input, ct);
 
-    [Authorize(Roles = "Admin"), HttpPut("productbatches/{id:int}"), Tags("ProductBatches")]
+    [HttpPut("productbatches/{id:int}"), Tags("ProductBatches")]
     public Task<IActionResult> UpdateBatch(int id, ProductBatch input, CancellationToken ct) => ChangeBatch(id, input, ct);
 
-    [Authorize(Roles = "Admin"), HttpDelete("productbatches/{id:int}"), Tags("ProductBatches")]
+    [HttpDelete("productbatches/{id:int}"), Tags("ProductBatches")]
     public Task<IActionResult> DeleteBatch(int id, CancellationToken ct) => ChangeBatch(id, null, ct);
 
     private async Task<IActionResult> ChangeBatch(int? id, ProductBatch? input, CancellationToken ct)
@@ -167,7 +173,7 @@ public class StoreReportsController(SupermarketDbContext db) : ControllerBase
         return Ok(await rows.ToListAsync(ct));
     }
 
-    [HttpGet("orders")]
+    [Authorize(Roles = "Admin"), HttpGet("orders")]
     [Tags("Orders")]
     public async Task<IActionResult> Orders(CancellationToken ct)
     {

@@ -11,7 +11,7 @@ internal static class StoreReports
     private record Order(int OrderId, int? CustomerId, string OrderNumber, DateTime OrderDate, string CustomerName, decimal TotalAmount,
         decimal Discount, decimal FinalAmount, string PaymentMethod, string Status);
 
-    public static Form Brands()
+    public static WorkspaceForm Brands()
     {
         var form = new ReportForm<Brand>("Thương hiệu", "brands", "Tìm tên thương hiệu hoặc mô tả",
             b => $"{b.BrandName} {b.Description}", b => b.BrandId, (editor, b) =>
@@ -27,7 +27,7 @@ internal static class StoreReports
         return form;
     }
 
-    public static Form Batches()
+    public static WorkspaceForm Batches()
     {
         var form = new ReportForm<Batch>("Lô hàng", "productbatches", "Tìm mã lô hoặc tên sản phẩm",
             b => $"{b.BatchCode} {b.ProductName}", b => b.BatchId, async (editor, b) =>
@@ -48,10 +48,10 @@ internal static class StoreReports
         return form;
     }
 
-    public static Form Orders()
+    public static WorkspaceForm Orders()
     {
         var form = new ReportForm<Order>("Hóa đơn", "orders", "Tìm mã hóa đơn hoặc khách hàng",
-            o => $"{o.OrderNumber} {o.CustomerName} {o.PaymentMethod} {o.Status}", o => o.OrderId, async (editor, o) =>
+            o => $"{o.OrderId} {o.OrderNumber} {o.CustomerName} {o.PaymentMethod} {o.Status}", o => o.OrderId, async (editor, o) =>
             {
                 editor.Input("orderNumber", "Mã hóa đơn", o?.OrderNumber, 40);
                 await editor.Lookup("customer", "Khách hàng", "customers", o?.CustomerId, "Khách lẻ");
@@ -61,7 +61,7 @@ internal static class StoreReports
                 editor.Choice("paymentMethod", "Thanh toán", o?.PaymentMethod ?? "Tiền mặt", "Tiền mặt", "Chuyển khoản", "Ví điện tử");
                 editor.Choice("status", "Trạng thái", o?.Status ?? "Đã thanh toán", "Đã thanh toán", "Đã hủy");
             });
-        form.AddColumn(nameof(Order.OrderNumber), "Mã hóa đơn", 135);
+        form.AddColumn(nameof(Order.OrderNumber), "Mã hóa đơn", 180);
         form.AddColumn(nameof(Order.OrderDate), "Ngày lập", 150, "dd/MM/yyyy HH:mm");
         form.AddColumn(nameof(Order.CustomerName), "Khách hàng", 165);
         form.AddColumn(nameof(Order.TotalAmount), "Tổng (đ)", 90, "N0");
@@ -73,7 +73,7 @@ internal static class StoreReports
     }
 }
 
-internal class ReportForm<T> : Form where T : class
+internal class ReportForm<T> : WorkspaceForm where T : class
 {
     private readonly DataGridView grid = new()
     {
@@ -97,7 +97,6 @@ internal class ReportForm<T> : Form where T : class
     private readonly Func<T, int> key;
     private readonly Func<RecordEditor, T?, Task> configure;
     private readonly string title;
-    private bool busy;
 
     public ReportForm(string title, string endpoint, string hint, Func<T, string> searchText,
         Func<T, int> key, Func<RecordEditor, T?, Task> configure)
@@ -114,7 +113,12 @@ internal class ReportForm<T> : Form where T : class
         Padding = new Padding(14);
         search.PlaceholderText = hint;
         toolbar.Controls.AddRange([search, reload, add, update, delete, count]);
-        update.Enabled = delete.Enabled = SessionManager.CurrentRole == "Admin";
+        Ui.StyleGrid(grid);
+        Ui.Style(reload);
+        Ui.Style(add, Ui.Teal);
+        Ui.Style(update);
+        Ui.Style(delete, Ui.Red);
+        update.Enabled = delete.Enabled = CanEdit;
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
         Controls.Add(grid);
         Controls.Add(toolbar);
@@ -124,12 +128,18 @@ internal class ReportForm<T> : Form where T : class
         add.Click += async (_, _) => await RunAsync(() => EditAsync(null));
         update.Click += async (_, _) => await WithSelection(EditAsync);
         delete.Click += async (_, _) => await WithSelection(DeleteAsync);
-        FormClosing += (_, e) => e.Cancel = busy && e.CloseReason == CloseReason.UserClosing;
+        grid.CellDoubleClick += async (_, e) =>
+        {
+            if (e.RowIndex >= 0) await WithSelection(EditAsync);
+        };
     }
+
+    private bool CanEdit => SessionManager.CurrentRole == "Admin" ||
+        (SessionManager.CurrentRole == "Warehouse" && endpoint is "brands" or "products" or "productbatches");
 
     private async Task WithSelection(Func<T, Task> action)
     {
-        if (SessionManager.CurrentRole != "Admin") return;
+        if (!CanEdit) return;
         if (grid.SelectedRows.Count == 1 && grid.SelectedRows[0].DataBoundItem is T row)
             await RunAsync(() => action(row));
         else
@@ -138,10 +148,31 @@ internal class ReportForm<T> : Form where T : class
 
     private async Task EditAsync(T? row)
     {
-        using var editor = new RecordEditor();
-        await configure(editor, row);
-        if (editor.Edit(this, title, endpoint, row == null ? null : key(row)))
+        var editor = new RecordEditor((row == null ? "Thêm · " : "Sửa · ") + title);
+        try
+        {
+            await configure(editor, row);
+        }
+        catch
+        {
+            editor.Dispose();
+            throw;
+        }
+        toolbar.Enabled = grid.Enabled = false;
+        Controls.Add(editor);
+        Controls.SetChildIndex(editor, 1);
+        void CloseEditor()
+        {
+            editor.Dispose();
+            toolbar.Enabled = grid.Enabled = true;
+        }
+        editor.Cancel.Click += (_, _) => CloseEditor();
+        editor.Save.Click += async (_, _) => await RunAsync(async () =>
+        {
+            await editor.SaveAsync(endpoint, row == null ? null : key(row));
+            CloseEditor();
             await LoadRowsAsync();
+        });
     }
 
     private async Task DeleteAsync(T row)
@@ -182,26 +213,6 @@ internal class ReportForm<T> : Form where T : class
     {
         toolbar.Controls.Add(control);
         toolbar.Controls.SetChildIndex(control, 0);
-    }
-
-    private async Task RunAsync(Func<Task> action)
-    {
-        if (busy) return;
-        busy = true;
-        toolbar.Enabled = false;
-        try
-        {
-            await action();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidDataException)
-        {
-            MessageBox.Show(this, ex.Message, title);
-        }
-        finally
-        {
-            busy = false;
-            toolbar.Enabled = true;
-        }
     }
 
     protected void Filter()

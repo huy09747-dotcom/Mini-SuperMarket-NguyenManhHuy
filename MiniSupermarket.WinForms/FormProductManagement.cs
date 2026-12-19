@@ -3,11 +3,11 @@ namespace MiniSupermarket.WinForms;
 internal record ProductRow(int ProductId, string Barcode, string ProductName, decimal Price,
     int StockQuantity, int CategoryId, string CategoryName, int? BrandId, string? BrandName);
 
-internal sealed class FormProducts : ReportForm<ProductRow>
+internal sealed class FormProductManagement : ReportForm<ProductRow>
 {
     private readonly ComboBox groups = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 210 };
 
-    public FormProducts() : base("Sản phẩm", "products", "Tìm tên, mã vạch hoặc thương hiệu",
+    public FormProductManagement() : base("Sản phẩm", "products", "Tìm tên, mã vạch hoặc thương hiệu",
         p => $"{p.ProductName} {p.Barcode} {p.BrandName}", p => p.ProductId, ConfigureEditor)
     {
         AddFilter(groups);

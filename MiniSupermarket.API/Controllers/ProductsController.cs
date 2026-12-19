@@ -8,7 +8,7 @@ namespace MiniSupermarket.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Cashier")]
+[Authorize(Roles = "Admin,Warehouse")]
 public class ProductsController(SupermarketDbContext db) : ControllerBase
 {
     [HttpGet]
@@ -28,7 +28,6 @@ public class ProductsController(SupermarketDbContext db) : ControllerBase
     [HttpPost]
     public Task<IActionResult> Create(Product input, CancellationToken ct) => Save(null, input, ct);
 
-    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
     public Task<IActionResult> Update(int id, Product input, CancellationToken ct) => Save(id, input, ct);
 
@@ -74,7 +73,6 @@ public class ProductsController(SupermarketDbContext db) : ControllerBase
         }
     }
 
-    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {

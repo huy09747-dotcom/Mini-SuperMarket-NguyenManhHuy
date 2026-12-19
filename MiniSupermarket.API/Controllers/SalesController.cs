@@ -1,0 +1,104 @@
+using System.ComponentModel.DataAnnotations;
+using System.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MiniSupermarket.API.Data;
+using MiniSupermarket.API.Models;
+using MiniSupermarket.API.Services;
+
+namespace MiniSupermarket.API.Controllers;
+
+[ApiController, Route("api"), Authorize(Roles = "Admin,Cashier"), Tags("POS")]
+public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : ControllerBase
+{
+    public record CartLine([Range(1, int.MaxValue)] int ProductId, [Range(1, 100000)] int Quantity,
+        [Required] decimal? UnitPrice);
+    public record CheckoutRequest(string? CustomerPhone, [Required] decimal? CashReceived,
+        [Required, MinLength(1), MaxLength(500)] List<CartLine> Items);
+
+    [HttpGet("products/barcode/{barcode}")]
+    public async Task<IActionResult> Barcode(string barcode, CancellationToken ct)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var product = await db.Products.AsNoTracking().Where(p => p.Barcode == barcode)
+            .Select(p => new
+            {
+                p.ProductId, p.Barcode, p.ProductName, p.Price,
+                StockQuantity = p.StockQuantity - db.ProductBatches.Where(b => b.ProductId == p.ProductId &&
+                    (b.ExpiryDate < today || b.ManufactureDate > today)).Sum(b => b.Quantity)
+            }).FirstOrDefaultAsync(ct);
+        return product == null ? NotFound(new { message = "Không tìm thấy sản phẩm có mã vạch này." }) : Ok(product);
+    }
+
+    [HttpPost("orders/checkout")]
+    public async Task<IActionResult> Checkout(CheckoutRequest input, CancellationToken ct)
+    {
+        if (input.Items.Any(i => i is null) || input.Items.DistinctBy(i => i.ProductId).Count() != input.Items.Count)
+            return BadRequest(new { message = "Mỗi sản phẩm phải có đúng một dòng trong giỏ hàng." });
+
+        var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        Customer? customer = null;
+        if (!string.IsNullOrWhiteSpace(input.CustomerPhone))
+        {
+            customer = await db.Customers.SingleOrDefaultAsync(c => c.PhoneNumber == input.CustomerPhone.Trim(), ct);
+            if (customer == null)
+                return BadRequest(new { message = "Không tìm thấy thành viên. Để trống số điện thoại nếu là khách lẻ." });
+        }
+
+        var ids = input.Items.Select(i => i.ProductId).ToArray();
+        var products = await db.Products.Where(p => ids.Contains(p.ProductId)).ToDictionaryAsync(p => p.ProductId, ct);
+        var batches = await db.ProductBatches.Where(b => ids.Contains(b.ProductId) && b.Quantity > 0)
+            .OrderBy(b => b.ExpiryDate).ThenBy(b => b.BatchId).ToListAsync(ct);
+        var lines = new List<SaleLine>();
+        decimal total = 0;
+        foreach (var item in input.Items)
+        {
+            if (!products.TryGetValue(item.ProductId, out var product) || product.Price != item.UnitPrice)
+                return Conflict(new { message = "Sản phẩm hoặc giá đã thay đổi. Hãy quét lại mã vạch." });
+
+            var lots = batches.Where(b => b.ProductId == item.ProductId).ToList();
+            var valid = lots.Where(b => b.ManufactureDate <= today && today <= b.ExpiryDate).ToList();
+            // Tồn nhập trực tiếp có thể lớn hơn tổng lô. Không bán hàng hết hạn hoặc chưa sản xuất.
+            var available = product.StockQuantity - lots.Except(valid).Sum(b => b.Quantity);
+            if (item.Quantity > available)
+                return Conflict(new { message = $"Không đủ hàng còn hạn cho {product.ProductName}." });
+
+            var remaining = item.Quantity;
+            foreach (var batch in valid)
+            {
+                var sold = Math.Min(remaining, batch.Quantity);
+                batch.Quantity -= sold;
+                remaining -= sold;
+                if (remaining == 0) break;
+            }
+            product.StockQuantity -= item.Quantity;
+            total += item.Quantity * product.Price;
+            lines.Add(new SaleLine(product.ProductId, product.ProductName, product.Price, item.Quantity));
+        }
+
+        if (total > 9999999999999999.99m || input.CashReceived is not decimal cash || cash < total)
+            return BadRequest(new { message = "Kiểm tra tổng tiền và tiền khách đưa." });
+
+        int points = 0;
+        if (customer != null)
+        {
+            points = (int)Math.Min(1000000 - customer.RewardPoints, decimal.Floor(total / 10000m));
+            customer.RewardPoints += points;
+        }
+
+        var order = new Order
+        {
+            OrderNumber = "POS-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(), OrderDate = now, CustomerId = customer?.CustomerId,
+            TotalAmount = total, PaymentMethod = "Tiền mặt", Status = "Đã thanh toán"
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync(ct);
+        // Ghi xong chi tiết rồi mới commit. Báo cáo chỉ đọc tệp khớp hóa đơn đã commit.
+        await receipts.WriteAsync(order.OrderId, order.OrderNumber, new Receipt(User.Identity!.Name!, cash, lines), ct);
+        await transaction.CommitAsync(ct);
+        return Ok(new { order.OrderId, order.OrderNumber, order.FinalAmount, Change = cash - total, Points = points });
+    }
+}

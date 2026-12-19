@@ -21,12 +21,14 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     public IActionResult GetStaffPos() => Ok(new { message = "Màn hình thu ngân đã sẵn sàng." });
 
     [HttpGet]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         return Ok(await db.Categories.AsNoTracking().OrderBy(x => x.CategoryId).ToListAsync(ct));
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> GetById(int id, CancellationToken ct)
     {
         var category = await db.Categories.AsNoTracking().SingleOrDefaultAsync(x => x.CategoryId == id, ct);
@@ -34,6 +36,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpGet("search")]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> Search([FromQuery] string? keyword, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(keyword))
@@ -47,6 +50,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> Create(Category category, CancellationToken ct)
     {
         category.CategoryId = 0;
@@ -57,7 +61,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> Update(int id, Category input, CancellationToken ct)
     {
         var category = await db.Categories.FindAsync([id], ct);
@@ -78,7 +82,7 @@ public class CategoriesController(SupermarketDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Warehouse")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         try
