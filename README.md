@@ -11,7 +11,7 @@ Các nhánh `Buoi01`, `Buoi02`, `Buoi03`, `Buoi04` lưu từng buổi thực hà
 ## Chạy bằng Visual Studio
 
 1. Mở `Mini-SuperMarket-NguyenManhHuy.sln` trên Windows với .NET 9 SDK, Windows Forms, ASP.NET Core và SQL Server LocalDB. Chọn nhánh `Buoi04`.
-2. Nếu đã có database Buổi 3 với đủ 6 bảng, dùng ngay dữ liệu đó. Trên máy mới, đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Năm migration của Buổi 3 khởi tạo dữ liệu mẫu.
+2. Trên máy mới hoặc khi nâng cấp từ Buổi 3, đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Sau 5 migration Buổi 3, `ShortenProductBarcodes` đổi mã mẫu thành `001`–`015`. Chạy lại `Update-Database` khi đã cập nhật sẽ không nạp trùng dữ liệu.
 3. Chọn profile **https** cho API. Trong **Solution → Properties → Startup Project → Multiple startup projects**, đặt cả `MiniSupermarket.API` và `MiniSupermarket.WinForms` thành **Start**, đặt API trước WinForms. Bấm **Apply → OK → F5**.
 4. Chờ API sẵn sàng ở [Swagger](https://localhost:7213/swagger) rồi đăng nhập WinForms. Nếu API vừa khởi động lại, đăng nhập lại để nhận JWT mới.
 
@@ -69,7 +69,7 @@ Thu ngân có thể lấy thông tin bán hàng theo mã vạch tại POS. API c
 
 ## Lưu dữ liệu với đúng 6 bảng nghiệp vụ
 
-API dùng EF Core 9 trên `(localdb)\MSSQLLocalDB`, database `NguyenManhHuyMiniSupermarketDb`, Windows Authentication. Chuỗi kết nối nằm trong `MiniSupermarket.API/appsettings.json`. Buổi 4 giữ nguyên cấu trúc cũ, không thêm migration.
+API dùng EF Core 9 trên `(localdb)\MSSQLLocalDB`, database `NguyenManhHuyMiniSupermarketDb`, Windows Authentication. Chuỗi kết nối nằm trong `MiniSupermarket.API/appsettings.json`. Buổi 4 giữ nguyên cấu trúc cả 6 bảng. Migration rút gọn mã chỉ cập nhật giá trị `Products.Barcode`.
 
 | Bảng | Dữ liệu |
 | --- | --- |
@@ -100,7 +100,9 @@ Các tệp cục bộ này nằm ngoài Git. Khi chuyển máy, sao lưu cả th
 
 ### Bán hàng và xem báo cáo
 
-1. Đăng nhập `cashier01`. Nhập `240000000001` và nhấn **Enter** hai lần. Với bộ mẫu gốc và lô còn hạn, giỏ có một dòng khoai tây lát phô mai, số lượng 2, tổng 30.000 đồng.
+Mã vạch được lưu với 3 chữ số. Tại POS hoặc khi thêm, sửa sản phẩm, có thể nhập `1` thay cho `001` hoặc `16` thay cho `016`. Các mã trùng sau khi thêm số 0 ở đầu sẽ bị từ chối khi tạo sản phẩm.
+
+1. Đăng nhập `cashier01`. Nhập `001`, nhấn **Enter**, sau đó nhập `1` và nhấn **Enter** lần nữa. Với bộ mẫu gốc và lô còn hạn, giỏ có một dòng khoai tây lát phô mai, số lượng 2, tổng 30.000 đồng.
 2. Nhập `0901122334` rồi bấm **Tra cứu**, hoặc để trống nếu là khách lẻ. Nhập `50000` ở ô tiền khách đưa. Tiền thừa phải là 20.000 đồng.
 3. Nhấn **F9** hoặc **Thanh toán** để ghi giao dịch thật. API kiểm tra giá, số lượng, lô còn hạn và số tiền nhận. Hệ thống ưu tiên lô hết hạn sớm, ghi hóa đơn, trừ tồn kho và cộng 1 điểm cho mỗi 10.000 đồng trọn vẹn khi khách có thẻ. Các cập nhật SQL chạy trong cùng giao dịch.
 4. Đăng xuất, đăng nhập `admin01`, mở **Báo cáo → Tổng quan** và chọn ngày bán. So với trước khi bán, số hóa đơn tăng 1, doanh thu tăng 30.000 đồng. Mở **Hóa đơn** để tìm mã vừa ghi. Ngày 11/12/2026 của bộ mẫu ban đầu có 15 hóa đơn với tổng thực thu 561.000 đồng.
@@ -112,7 +114,7 @@ Các tệp cục bộ này nằm ngoài Git. Khi chuyển máy, sao lưu cả th
 1. Đăng nhập `admin01` và mở **Tài khoản**. Tạo thử một Cashier, chọn dòng mới và bấm **Khóa tài khoản**. Đăng xuất rồi kiểm tra tài khoản đó không đăng nhập được.
 2. Dùng Admin mở khóa tài khoản, nhập mật khẩu mới vào ô **Mật khẩu mới**, chọn dòng và bấm **Đặt lại mật khẩu**. Kiểm tra mật khẩu cũ bị từ chối.
 3. Trong Swagger, gọi `POST /api/auth/login`, sao chép giá trị `token` vào **Authorize**. Kiểm tra `GET /api/reports/daily?date=2026-12-11` trả 200 với Admin, 403 với Cashier và Warehouse, 401 nếu chưa đăng nhập.
-4. Để chạy 28 kiểm tra quyền tự động, giữ API đang chạy và mở PowerShell tại thư mục solution. Script dùng ba tài khoản mẫu với mật khẩu ban đầu, chỉ đăng nhập và đọc dữ liệu.
+4. Để chạy 28 kiểm tra quyền và kiểm tra mã vạch tự động, giữ API đang chạy và mở PowerShell tại thư mục solution. Script dùng ba tài khoản mẫu với mật khẩu ban đầu, chỉ đăng nhập và đọc dữ liệu.
 
 ```powershell
 .\tests\Test-Buoi04.ps1

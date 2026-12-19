@@ -45,3 +45,16 @@ foreach ($path in @("customers", "products/barcode/$barcode")) {
     Test-Endpoint $cashier $path 200
     Test-Endpoint $warehouse $path 403
 }
+
+# Verify the short form resolves to the same product, including leading zeroes.
+foreach ($product in $products) {
+    if ($product.barcode -cnotmatch '^[0-9]{3}$') { throw "Expected a three-digit barcode. Run Update-Database." }
+    $shortCode = [int]$product.barcode
+    $item = Invoke-RestMethod -Uri "$BaseUrl/products/barcode/$shortCode" -Headers $cashier
+    if ($item.productId -ne $product.productId -or $item.barcode -ne $product.barcode) {
+        throw "Incorrect POS lookup for $shortCode"
+    }
+}
+Write-Output "PASS  $($products.Count) short barcode lookups"
+Test-Endpoint $cashier "products/barcode/0001" 400
+Test-Endpoint $cashier "products/barcode/1a" 400

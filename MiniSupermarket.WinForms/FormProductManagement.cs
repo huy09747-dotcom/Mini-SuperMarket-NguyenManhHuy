@@ -14,7 +14,7 @@ internal sealed class FormProductManagement : ReportForm<ProductRow>
         groups.DisplayMember = nameof(CategoryDto.CategoryName);
         groups.SelectedIndexChanged += (_, _) => Filter();
         AddColumn(nameof(ProductRow.ProductId), "Mã SP", 65);
-        AddColumn(nameof(ProductRow.Barcode), "Mã vạch", 130);
+        AddColumn(nameof(ProductRow.Barcode), "Mã vạch", 88);
         AddColumn(nameof(ProductRow.ProductName), "Tên sản phẩm", 210);
         AddColumn(nameof(ProductRow.CategoryId), "Mã nhóm", 75);
         AddColumn(nameof(ProductRow.CategoryName), "Nhóm hàng", 165);
@@ -25,7 +25,7 @@ internal sealed class FormProductManagement : ReportForm<ProductRow>
 
     private static async Task ConfigureEditor(RecordEditor editor, ProductRow? p)
     {
-        editor.Input("barcode", "Mã vạch", p?.Barcode, 50);
+        editor.Input("barcode", "Mã vạch (3 chữ số, ví dụ 016)", p?.Barcode, 50);
         editor.Input("productName", "Tên sản phẩm", p?.ProductName, 150);
         await editor.Lookup("category", "Nhóm hàng", "categories", p?.CategoryId);
         await editor.Lookup("brand", "Thương hiệu", "brands", p?.BrandId, "Chưa có thương hiệu");

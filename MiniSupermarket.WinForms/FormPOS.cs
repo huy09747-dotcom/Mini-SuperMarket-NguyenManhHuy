@@ -14,7 +14,7 @@ internal sealed class FormPOS : WorkspaceForm
 
     private readonly List<CartItem> cart;
     private readonly DataGridView grid = Ui.Grid();
-    private readonly TextBox barcode = new() { Name = "txtBarcode", PlaceholderText = "Quét mã vạch rồi nhấn Enter",
+    private readonly TextBox barcode = new() { Name = "txtBarcode", PlaceholderText = "Ví dụ 001 hoặc 1",
         Dock = DockStyle.Fill, Font = new Font("Segoe UI", 12), MaxLength = 50 };
     private readonly TextBox phone = new() { Name = "txtCustomerPhone", PlaceholderText = "Bỏ trống nếu là khách lẻ",
         MaxLength = 10, Dock = DockStyle.Fill };
@@ -59,7 +59,7 @@ internal sealed class FormPOS : WorkspaceForm
         var remove = Ui.Button("Bỏ dòng");
         var clear = Ui.Button("Hủy giỏ hàng", Ui.Red);
         actions.Controls.AddRange([subtract, plus, remove, clear]);
-        var scanLabel = Ui.Label("Mã vạch sản phẩm   ·   Nhấn Enter để thêm", 10, true);
+        var scanLabel = Ui.Label("Mã vạch 3 chữ số   ·   Nhấn Enter để thêm", 10, true);
         scanLabel.Dock = DockStyle.Top;
         scanLabel.Height = 35;
         left.Controls.AddRange([grid, scan, scanLabel, actions]);
@@ -151,6 +151,8 @@ internal sealed class FormPOS : WorkspaceForm
         if (code == "") return;
         await RunAsync(async () =>
         {
+            if (code.Length > 3 || !code.All(char.IsAsciiDigit))
+                throw new InvalidDataException("Nhập từ 1 đến 3 chữ số, ví dụ 001.");
             using var response = await ApiClientService.Client.GetAsync($"products/barcode/{Uri.EscapeDataString(code)}");
             await RecordEditor.CheckResponse(response);
             var product = await response.Content.ReadFromJsonAsync<Product>()

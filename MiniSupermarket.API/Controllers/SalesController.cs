@@ -20,8 +20,12 @@ public class SalesController(SupermarketDbContext db, ReceiptStore receipts) : C
     [HttpGet("products/barcode/{barcode}")]
     public async Task<IActionResult> Barcode(string barcode, CancellationToken ct)
     {
+        var code = Product.NormalizeBarcode(barcode);
+        if (code == null)
+            return BadRequest(new { message = "Nhập từ 1 đến 3 chữ số, ví dụ 001." });
+
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var product = await db.Products.AsNoTracking().Where(p => p.Barcode == barcode)
+        var product = await db.Products.AsNoTracking().Where(p => p.Barcode == code)
             .Select(p => new
             {
                 p.ProductId, p.Barcode, p.ProductName, p.Price,

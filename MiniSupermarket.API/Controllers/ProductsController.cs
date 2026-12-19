@@ -33,6 +33,10 @@ public class ProductsController(SupermarketDbContext db) : ControllerBase
 
     private async Task<IActionResult> Save(int? id, Product input, CancellationToken ct)
     {
+        var barcode = Product.NormalizeBarcode(input.Barcode);
+        if (barcode == null)
+            return BadRequest(new { message = "Mã vạch chỉ gồm 1 đến 3 chữ số, ví dụ 016." });
+
         await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         var product = id.HasValue ? await db.Products.FindAsync([id.Value], ct) : new Product();
         if (product is null)
@@ -42,7 +46,6 @@ public class ProductsController(SupermarketDbContext db) : ControllerBase
             return BadRequest(new { message = "Giá và tồn kho phải từ 0 trở lên." });
         if (!await db.Categories.AnyAsync(c => c.CategoryId == input.CategoryId, ct))
             return BadRequest(new { message = "Nhóm hàng không tồn tại." });
-        var barcode = input.Barcode.Trim();
         if (await db.Products.AnyAsync(p => p.Barcode == barcode && p.ProductId != product.ProductId, ct))
             return Conflict(new { message = "Mã vạch đã được sử dụng." });
         if (id.HasValue && input.StockQuantity < await db.ProductBatches
