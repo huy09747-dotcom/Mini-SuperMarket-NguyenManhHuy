@@ -4,7 +4,7 @@ internal sealed class FormMainShell : Form
 {
     private enum Screen { POS, Categories, Products, Customers, Reports, Users, Brands, Batches, Orders }
 
-    private readonly Panel panelSidebar = new() { Name = "panelSidebar", Dock = DockStyle.Left, Width = 230, BackColor = Ui.Navy };
+    private readonly Panel panelSidebar = new() { Name = "panelSidebar", Dock = DockStyle.Left, Width = 230, BackColor = Ui.Sidebar };
     private readonly Panel panelMainContent = new() { Name = "panelMainContent", Dock = DockStyle.Fill };
     private readonly FlowLayoutPanel tabs = new() { Dock = DockStyle.Top, Height = 53, Padding = new Padding(14, 7, 0, 0) };
     private readonly Label lblTitle = Ui.Label("", 15, true);
@@ -22,6 +22,7 @@ internal sealed class FormMainShell : Form
         ClientSize = new Size(1280, 720);
         MinimumSize = new Size(1180, 640);
         BackColor = Ui.Canvas;
+        ForeColor = Ui.Ink;
         AutoScaleMode = AutoScaleMode.Dpi;
         var area = System.Windows.Forms.Screen.PrimaryScreen!.WorkingArea;
         if (area.Width < Width || area.Height < Height)
@@ -39,11 +40,11 @@ internal sealed class FormMainShell : Form
 
         var menu = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, Padding = new Padding(10, 0, 0, 0) };
-        var logo = Ui.Label("Snack & Drink 24h", 12, true, Color.FromArgb(255, 201, 102));
+        var logo = Ui.Label("Snack & Drink 24h", 12, true, Ui.Gold);
         logo.Dock = DockStyle.Top;
         logo.Height = 83;
         logo.Padding = new Padding(18, 0, 0, 0);
-        var logout = Ui.Button("Đăng xuất", Color.FromArgb(41, 55, 80));
+        var logout = Ui.Button("Đăng xuất", Ui.SidebarHover);
         logout.Name = "btnLogout";
         logout.Dock = DockStyle.Bottom;
         logout.Height = 54;
@@ -66,7 +67,7 @@ internal sealed class FormMainShell : Form
 
         void AddMenu(Screen screen, string title, string glyph)
         {
-            var button = Ui.Button(title, Ui.Navy);
+            var button = Ui.Button(title, Ui.Sidebar);
             button.Name = "btn" + screen;
             button.Size = new Size(202, 48);
             button.AutoSize = false;
@@ -74,12 +75,11 @@ internal sealed class FormMainShell : Form
             button.Padding = new Padding(44, 0, 0, 0);
             button.TextAlign = ContentAlignment.MiddleLeft;
             button.Visible = Allowed(screen);
-            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 73, 96);
             button.Paint += (_, args) =>
             {
                 using var icons = new Font("Segoe MDL2 Assets", 12);
                 TextRenderer.DrawText(args.Graphics, glyph, icons, new Rectangle(10, 0, 34, button.Height),
-                    Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    button.ForeColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             };
             button.Click += (_, _) => OpenChildForm(screen);
             buttons.Add(screen, button);
@@ -147,7 +147,7 @@ internal sealed class FormMainShell : Form
         activeForm?.Dispose();
         current = screen;
         foreach (var pair in buttons)
-            pair.Value.BackColor = pair.Key == group ? Ui.Teal : Ui.Navy;
+            Ui.SetButtonColor(pair.Value, pair.Key == group ? Ui.Gold : Ui.Sidebar);
         lblTitle.Text = screen switch
         {
             Screen.Brands => "Thương hiệu",
@@ -172,7 +172,7 @@ internal sealed class FormMainShell : Form
 
         void AddTab(Screen target, string text)
         {
-            var tab = Ui.Button(text, screen == target ? Ui.Teal : null);
+            var tab = Ui.Button(text, screen == target ? Ui.Primary : null);
             tab.Click += (_, _) => OpenChildForm(target);
             tabs.Controls.Add(tab);
         }
@@ -195,6 +195,7 @@ internal sealed class FormMainShell : Form
         activeForm.MinimumSize = Size.Empty;
         activeForm.Dock = DockStyle.Fill;
         activeForm.BackColor = Ui.Canvas;
+        activeForm.ForeColor = Ui.Ink;
         panelMainContent.Controls.Add(activeForm);
         activeForm.Show();
     }

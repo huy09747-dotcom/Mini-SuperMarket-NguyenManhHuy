@@ -8,7 +8,7 @@ internal sealed class RecordEditor : UserControl
     private readonly FlowLayoutPanel fields = new() { Dock = DockStyle.Fill, AutoScroll = true,
         FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(12, 6, 0, 8) };
     private readonly Dictionary<string, Func<object?>> values = new();
-    public Button Save { get; } = Ui.Button("Lưu", Ui.Teal);
+    public Button Save { get; } = Ui.Button("Lưu", Ui.Primary);
     public Button Cancel { get; } = Ui.Button("Hủy");
 
     public RecordEditor(string title)

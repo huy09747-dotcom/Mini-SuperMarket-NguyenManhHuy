@@ -11,7 +11,7 @@ public partial class FormCustomerManagement : WorkspaceForm
     {
         InitializeComponent();
         cboMembershipRank.SelectedIndex = 0;
-        Ui.Style(btnAdd, Ui.Teal);
+        Ui.Style(btnAdd, Ui.Primary);
         Ui.Style(btnDelete, Ui.Red);
         Ui.Style(btnLoad);
         Ui.Style(btnSearch);

@@ -34,10 +34,10 @@ internal sealed class FormUserManagement : WorkspaceForm
                 FillWeight = width, SortMode = DataGridViewColumnSortMode.NotSortable });
 
         var reload = Ui.Button("Tải lại");
-        var add = Ui.Button("Tạo tài khoản", Ui.Teal);
+        var add = Ui.Button("Tạo tài khoản", Ui.Primary);
         role.Items.AddRange(["Cashier", "Warehouse", "Admin"]);
         role.SelectedIndex = 0;
-        var fields = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 268, AutoScroll = true,
+        var fields = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 268, BackColor = Color.White, AutoScroll = true,
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(14, 0, 0, 0) };
         void Field(Control control, int height = 32)
         {
@@ -66,7 +66,7 @@ internal sealed class FormUserManagement : WorkspaceForm
             var user = Current;
             selected.Text = user == null ? "Chọn dòng để quản lý" : $"Đang chọn   ·   {user.Username}";
             toggle.Enabled = user != null && user.Username != SessionManager.CurrentUsername;
-            toggle.BackColor = !toggle.Enabled ? Color.FromArgb(223, 233, 241) : user?.IsActive == false ? Ui.Teal : Ui.Red;
+            Ui.SetButtonColor(toggle, !toggle.Enabled ? Ui.Secondary : user?.IsActive == false ? Ui.Green : Ui.Red);
             toggle.Text = user?.IsActive == false ? "Mở khóa tài khoản" : "Khóa tài khoản";
             reset.Enabled = user != null;
         };

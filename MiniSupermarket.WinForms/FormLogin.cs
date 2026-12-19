@@ -13,10 +13,11 @@ public class FormLogin : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
-        BackColor = Color.White;
+        BackColor = Ui.Canvas;
+        ForeColor = Ui.Ink;
         ClientSize = new Size(420, 424);
-        var logo = Ui.Label("Snack & Drink 24h", 19, true, Color.FromArgb(255, 201, 102));
-        logo.BackColor = Ui.Navy;
+        var logo = Ui.Label("Snack & Drink 24h", 19, true, Ui.Gold);
+        logo.BackColor = Ui.Sidebar;
         logo.Dock = DockStyle.Top;
         logo.Height = 86;
         logo.Padding = new Padding(32, 0, 0, 0);
@@ -31,7 +32,7 @@ public class FormLogin : Form
         txtUser.Font = txtPass.Font = new Font("Segoe UI", 12);
         txtUser.PlaceholderText = "Tên đăng nhập";
         txtPass.PlaceholderText = "Mật khẩu";
-        Ui.Style(btnLogin, Ui.Teal);
+        Ui.Style(btnLogin, Ui.Primary);
         btnLogin.Dock = DockStyle.Fill;
         btnLogin.Font = new Font("Segoe UI", 11, FontStyle.Bold);
         Add(Ui.Label("Đăng nhập ca làm việc", 14, true), 50);

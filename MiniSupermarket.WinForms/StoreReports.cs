@@ -55,7 +55,7 @@ internal static class StoreReports
             if (e.RowIndex < 0 || form.Grid.Rows[e.RowIndex].DataBoundItem is not Batch batch ||
                 batch.ExpiryDate >= DateOnly.FromDateTime(DateTime.Today)) return;
             e.CellStyle!.ForeColor = Ui.Red;
-            e.CellStyle.BackColor = Color.FromArgb(255, 232, 232);
+            e.CellStyle.BackColor = Ui.Rose;
             e.CellStyle.SelectionBackColor = Ui.Red;
             e.CellStyle.SelectionForeColor = Color.White;
         };
@@ -132,7 +132,7 @@ internal class ReportForm<T> : WorkspaceForm where T : class
         toolbar.Controls.AddRange([search, reload, add, update, delete, count]);
         Ui.StyleGrid(grid);
         Ui.Style(reload);
-        Ui.Style(add, Ui.Teal);
+        Ui.Style(add, Ui.Primary);
         Ui.Style(update);
         Ui.Style(delete, Ui.Red);
         update.Enabled = add.Enabled = CanEdit;

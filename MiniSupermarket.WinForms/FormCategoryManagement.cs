@@ -10,7 +10,7 @@ public partial class FormCategoryManagement : WorkspaceForm
         Ui.StyleGrid(dgvCategories);
         Ui.Style(btnLoad);
         Ui.Style(btnSearch);
-        Ui.Style(btnAdd, Ui.Teal);
+        Ui.Style(btnAdd, Ui.Primary);
         Ui.Style(btnUpdate);
         Ui.Style(btnDelete, Ui.Red);
         btnDelete.Visible = btnDelete.Enabled = SessionManager.CurrentRole == "Admin";

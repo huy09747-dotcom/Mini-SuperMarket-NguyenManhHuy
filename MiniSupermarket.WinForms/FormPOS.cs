@@ -26,8 +26,8 @@ internal sealed class FormPOS : WorkspaceForm
         Dock = DockStyle.Fill, Font = new Font("Segoe UI", 12), MaxLength = 50 };
     private readonly TextBox phone = new() { Name = "txtCustomerPhone", PlaceholderText = "Bỏ trống nếu là khách lẻ",
         MaxLength = 10, Dock = DockStyle.Fill };
-    private readonly Label member = Ui.Label("Khách lẻ", 10, true, Ui.Teal);
-    private readonly Label total = Ui.Label("0 đ", 23, true, Ui.Teal);
+    private readonly Label member = Ui.Label("Khách lẻ", 10, true, Ui.Green);
+    private readonly Label total = Ui.Label("0 đ", 23, true, Ui.Green);
     private readonly TextBox cash = new() { Name = "txtCashReceived", Font = new Font("Segoe UI", 13),
         MaxLength = 16, Dock = DockStyle.Fill, PlaceholderText = "Nhập số tiền bằng đồng" };
     private readonly Label change = Ui.Label("0 đ", 16, true);
@@ -53,7 +53,7 @@ internal sealed class FormPOS : WorkspaceForm
         AddColumn(nameof(CartItem.Quantity), "SL", 48);
         AddColumn(nameof(CartItem.TotalPrice), "Thành tiền", 104, true);
         var scan = new Panel { Dock = DockStyle.Top, Height = 49 };
-        var add = Ui.Button("Thêm", Ui.Teal);
+        var add = Ui.Button("Thêm", Ui.Primary);
         add.AutoSize = false;
         add.Anchor = AnchorStyles.Right | AnchorStyles.Top;
         add.Location = new Point(scan.Width - add.Width, 0);
@@ -78,9 +78,10 @@ internal sealed class FormPOS : WorkspaceForm
         phoneRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         phoneRow.Controls.Add(phone, 0, 0);
         phoneRow.Controls.Add(lookup, 1, 0);
-        var pay = Ui.Button("THANH TOÁN   ·   F9", Ui.Teal);
+        var pay = Ui.Button("THANH TOÁN   ·   F9", Ui.Green);
         pay.Font = new Font("Segoe UI", 11, FontStyle.Bold);
         pay.AutoSize = false;
+        total.BackColor = Ui.Mint;
         AddRow(pay, 52);
         AddRow(change, 52);
         AddRow(Ui.Label("Tiền thừa trả khách", 10, false, Ui.Muted), 32);
@@ -217,7 +218,7 @@ internal sealed class FormPOS : WorkspaceForm
     private void CalculateChange()
     {
         bool enough = ReadCash(out var received) && received >= Amount;
-        change.ForeColor = enough ? Ui.Teal : Ui.Red;
+        change.ForeColor = enough ? Ui.Green : cash.Text == "" ? Ui.Muted : Ui.Red;
         change.Text = enough ? Ui.Money(received - Amount) : cash.Text == "" ? "—" : "Chưa đủ tiền";
     }
 

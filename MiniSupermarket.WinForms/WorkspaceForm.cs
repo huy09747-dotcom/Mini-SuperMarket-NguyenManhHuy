@@ -34,18 +34,29 @@ public class WorkspaceForm : Form
 
 internal static class Ui
 {
-    public static readonly Color Navy = Color.FromArgb(23, 34, 56);
-    public static readonly Color Teal = Color.FromArgb(0, 112, 104);
-    public static readonly Color Red = Color.FromArgb(173, 48, 48);
-    public static readonly Color Canvas = Color.FromArgb(242, 246, 250);
-    public static readonly Color Muted = Color.FromArgb(78, 96, 119);
+    public static readonly Color Ink = Color.FromArgb(38, 35, 65);
+    public static readonly Color Muted = Color.FromArgb(89, 86, 115);
+    public static readonly Color Canvas = Color.FromArgb(246, 245, 252);
+    public static readonly Color Sidebar = Color.FromArgb(36, 31, 68);
+    public static readonly Color SidebarHover = Color.FromArgb(63, 54, 105);
+    public static readonly Color Gold = Color.FromArgb(255, 209, 117);
+    public static readonly Color Primary = Color.FromArgb(92, 67, 190);
+    public static readonly Color Secondary = Color.FromArgb(232, 228, 250);
+    public static readonly Color Green = Color.FromArgb(0, 114, 86);
+    public static readonly Color Red = Color.FromArgb(182, 42, 68);
+    public static readonly Color Rose = Color.FromArgb(255, 232, 237);
+    public static readonly Color Mint = Color.FromArgb(220, 247, 235);
+    public static readonly Color Cream = Color.FromArgb(255, 241, 212);
+    private static readonly Color GridHeader = Color.FromArgb(66, 56, 113);
+    private static readonly Color Selection = Color.FromArgb(216, 209, 255);
+
     public static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
     public static string Money(decimal amount) => amount.ToString("N0", Vi) + " đ";
 
     public static Label Label(string text, float size = 10, bool bold = false, Color? color = null) => new()
     {
-        Text = text, UseMnemonic = false, ForeColor = color ?? Navy, Dock = DockStyle.Fill,
+        Text = text, UseMnemonic = false, ForeColor = color ?? Ink, Dock = DockStyle.Fill,
         Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular),
         TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Margin = new Padding(4)
     };
@@ -57,13 +68,23 @@ internal static class Ui
     {
         button.FlatStyle = FlatStyle.Flat;
         button.FlatAppearance.BorderSize = 0;
-        button.BackColor = background ?? Color.FromArgb(223, 233, 241);
-        button.ForeColor = background == null ? Navy : Color.White;
+        SetButtonColor(button, background ?? Secondary);
         button.Cursor = Cursors.Hand;
         button.UseVisualStyleBackColor = false;
         button.MinimumSize = new Size(78, 32);
         button.Padding = new Padding(6, 0, 6, 0);
         return button;
+    }
+
+    public static void SetButtonColor(Button button, Color background)
+    {
+        button.BackColor = background;
+        button.ForeColor = background == Secondary || background == Gold ? Ink : Color.White;
+        button.FlatAppearance.MouseOverBackColor = background == Sidebar ? SidebarHover :
+            background == Secondary ? Selection :
+            background == Gold ? Color.FromArgb(255, 223, 153) : ControlPaint.Dark(background, 0.1f);
+        button.FlatAppearance.MouseDownBackColor = background == Secondary ? Color.FromArgb(202, 193, 250) :
+            background == Gold ? Color.FromArgb(255, 192, 80) : ControlPaint.Dark(background, 0.2f);
     }
 
     public static void StyleGrid(DataGridView grid)
@@ -72,19 +93,19 @@ internal static class Ui
         grid.BackgroundColor = Color.White;
         grid.BorderStyle = BorderStyle.None;
         grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-        grid.GridColor = Color.FromArgb(226, 233, 241);
+        grid.GridColor = Color.FromArgb(231, 228, 245);
         grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Navy;
+        grid.ColumnHeadersDefaultCellStyle.BackColor = GridHeader;
         grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Navy;
+        grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = GridHeader;
         grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.White;
         grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(4, 7, 4, 7);
         grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         grid.DefaultCellStyle.Padding = new Padding(4, 5, 4, 5);
-        grid.DefaultCellStyle.ForeColor = Navy;
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(196, 237, 230);
-        grid.DefaultCellStyle.SelectionForeColor = Navy;
-        grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(246, 249, 251);
+        grid.DefaultCellStyle.ForeColor = Ink;
+        grid.RowsDefaultCellStyle.SelectionBackColor = Selection;
+        grid.RowsDefaultCellStyle.SelectionForeColor = Ink;
+        grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 248, 255);
         grid.RowTemplate.MinimumHeight = 35;
     }
 

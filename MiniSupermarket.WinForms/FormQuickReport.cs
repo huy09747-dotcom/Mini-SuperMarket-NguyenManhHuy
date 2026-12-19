@@ -7,8 +7,8 @@ internal sealed class FormQuickReport : WorkspaceForm
     private record Summary(int TotalOrders, decimal TotalRevenue, string? BestSeller, long Quantity, int WithDetails);
     private readonly DateTimePicker date = new() { Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy",
         Width = 145, Font = new Font("Segoe UI", 12) };
-    private readonly Label orders = Ui.Label("—", 22, true, Ui.Teal);
-    private readonly Label revenue = Ui.Label("—", 20, true, Ui.Teal);
+    private readonly Label orders = Ui.Label("—", 22, true, Ui.Primary);
+    private readonly Label revenue = Ui.Label("—", 20, true, Ui.Green);
     private readonly Label best = Ui.Label("—", 14, true);
     private readonly Label note = Ui.Label("", 10, false, Ui.Muted);
 
@@ -16,16 +16,16 @@ internal sealed class FormQuickReport : WorkspaceForm
     {
         Padding = new Padding(14, 4, 14, 12);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 55 };
-        var run = Ui.Button("Xem báo cáo", Ui.Teal);
+        var run = Ui.Button("Xem báo cáo", Ui.Primary);
         toolbar.Controls.AddRange([date, run]);
         var cards = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 3, Height = 180, RowCount = 1 };
         cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
         cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
         cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
         cards.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        AddCard("SỐ HÓA ĐƠN", orders, Color.FromArgb(216, 242, 235));
-        AddCard("DOANH THU SAU GIẢM GIÁ", revenue, Color.White);
-        AddCard("SẢN PHẨM BÁN CHẠY", best, Color.FromArgb(255, 239, 207));
+        AddCard("SỐ HÓA ĐƠN", orders, Ui.Secondary);
+        AddCard("DOANH THU SAU GIẢM GIÁ", revenue, Ui.Mint);
+        AddCard("SẢN PHẨM BÁN CHẠY", best, Ui.Cream);
 
         void AddCard(string title, Label value, Color background)
         {
