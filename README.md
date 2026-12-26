@@ -11,7 +11,7 @@ Các nhánh `Buoi01`, `Buoi02`, `Buoi03`, `Buoi04` lưu từng buổi thực hà
 ## Chạy bằng Visual Studio
 
 1. Mở `Mini-SuperMarket-NguyenManhHuy.sln` trên Windows với .NET 9 SDK, Windows Forms, ASP.NET Core và SQL Server LocalDB. Chọn nhánh `Buoi04`.
-2. Dừng bản đang chạy bằng **Shift + F5**. Đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Buổi 4 có hai migration. `ShortenProductBarcodes` đổi mã mẫu thành `001`–`015` và `StorePosReceiptsAndBatchVersion` bổ sung hai cột vào các bảng hiện có. Chạy lại lệnh khi đã cập nhật sẽ không nạp trùng dữ liệu.
+2. Dừng bản đang chạy bằng **Shift + F5**. Đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Buổi 4 có ba migration. `ShortenProductBarcodes` đổi mã mẫu thành `001`–`015`, `StorePosReceiptsAndBatchVersion` bổ sung hai cột và `CompleteSampleCustomerAddresses` cập nhật địa chỉ nhận hàng của khách mẫu còn dùng địa chỉ rút gọn. Chạy lại lệnh khi đã cập nhật sẽ không nạp trùng dữ liệu.
 3. Chọn profile **https** cho API. Trong **Solution → Properties → Startup Project → Multiple startup projects**, đặt cả `MiniSupermarket.API` và `MiniSupermarket.WinForms` thành **Start**, đặt API trước WinForms. Bấm **Apply → OK → F5**.
 4. Chờ API sẵn sàng ở [Swagger](https://localhost:7213/swagger) rồi đăng nhập WinForms. Nếu API vừa khởi động lại, đăng nhập lại để nhận JWT mới.
 
@@ -41,7 +41,8 @@ Mật khẩu ban đầu của cả 15 tài khoản là `123456`. Chỉ dùng b�
 | --- | --- | --- | --- |
 | Xem, tìm, thêm và sửa danh mục, thương hiệu, sản phẩm và lô hàng | Có | Không | Có |
 | Đặt giá bán hoặc xóa danh mục, thương hiệu, sản phẩm, lô hàng | Có | Không | Không |
-| Tra mã vạch tại POS và thanh toán | Có | Có | Không |
+| Tra mã sản phẩm và thanh toán tại POS | Có | Có | Không |
+| Xem lại hóa đơn tại POS | Tất cả | Hóa đơn của mình và 15 hóa đơn mẫu | Không |
 | Tra cứu, thêm và sửa tên, số điện thoại, địa chỉ khách hàng | Có | Có | Không |
 | Điều chỉnh điểm, hạng thẻ hoặc xóa khách hàng | Có | Không | Không |
 | Báo cáo doanh thu và quản lý hóa đơn | Có | Không | Không |
@@ -101,7 +102,16 @@ Nếu từng bán trên bản cũ có thư mục `receipts`, sau khi cập nhậ
 dotnet run --project MiniSupermarket.API --launch-profile https -- --ImportLegacyReceipts=true
 ```
 
+Địa chỉ nhận hàng của 15 khách mẫu sử dụng các địa điểm công cộng tại TP. Hồ Chí Minh, tham khảo [danh sách do Báo Điện tử Chính phủ công bố](https://tphcm.baochinhphu.vn/dia-chi-tru-so-168-phuong-xa-moi-o-tphcm-tu-ngay-1-7-101250626094828113.htm). Đây là dữ liệu minh họa, không xác định nơi cư trú của cá nhân.
+
 ## Kiểm thử trong lớp
+
+### Tra mã và xem hóa đơn trên WinForms
+
+1. Đăng nhập `cashier01`, mở **Bán hàng POS → Tra mã sản phẩm**. Tìm theo tên (có thể gõ `khoai tay`) hoặc mã như `001`. Chọn món rồi nhấn **Enter**, nhấp đúp hoặc bấm **Thêm vào giỏ**. Giỏ hiển thị mã vạch đủ 3 chữ số. Món chưa có giá hoặc hết hàng còn hạn không thể thêm.
+2. Trong **Giỏ hàng**, nhập tiền khách đưa. Chuyển qua **Xem lại hóa đơn** rồi quay về **Giỏ hàng** để kiểm tra tiền và sản phẩm vẫn còn.
+3. Tìm hóa đơn theo mã, ngày hoặc tên món. Chọn một dòng để xem chi tiết nếu đã lưu. Các hóa đơn mẫu ngày 11/12/2026 chỉ có tổng tiền. Sau khi bán, kiểm tra hóa đơn POS bằng tài khoản đã bán, sau đó đăng nhập thu ngân khác để kiểm tra hóa đơn được ẩn.
+4. API `GET /api/pos/products` cung cấp tên, mã, giá bán và lượng hàng có thể bán. `GET /api/pos/receipts` lọc theo người đăng nhập. Hai API chỉ đọc, dành cho Admin và Cashier. Chức năng quản lý hóa đơn và báo cáo vẫn dành riêng cho Admin.
 
 ### Bán hàng và xem báo cáo
 

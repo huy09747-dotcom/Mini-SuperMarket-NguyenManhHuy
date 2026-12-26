@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 
 namespace MiniSupermarket.WinForms;
 
-internal sealed record CartItem(int ProductId, string ProductName, decimal UnitPrice, int Stock, int Quantity)
+internal sealed record CartItem(int ProductId, string Barcode, string ProductName, decimal UnitPrice, int Stock, int Quantity)
 {
     public decimal TotalPrice => UnitPrice * Quantity;
 }
@@ -17,7 +17,6 @@ internal sealed class SaleDraft
 
 internal sealed class FormPOS : WorkspaceForm
 {
-    private record Product(int ProductId, string ProductName, decimal Price, int StockQuantity);
     private record Payment(string OrderNumber, decimal FinalAmount, decimal Change, int Points);
 
     private readonly List<CartItem> cart;
@@ -33,7 +32,7 @@ internal sealed class FormPOS : WorkspaceForm
     private readonly Label change = Ui.Label("0 đ", 16, true);
     private decimal Amount => cart.Sum(i => i.TotalPrice);
 
-    public FormPOS(SaleDraft sale)
+    public FormPOS(SaleDraft sale, string? selectedBarcode = null)
     {
         cart = sale.Items;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12), ColumnCount = 2, RowCount = 1 };
@@ -47,7 +46,7 @@ internal sealed class FormPOS : WorkspaceForm
         Controls.Add(layout);
 
         Ui.StyleGrid(grid);
-        AddColumn(nameof(CartItem.ProductId), "Mã SP", 65);
+        AddColumn(nameof(CartItem.Barcode), "Mã vạch", 82);
         AddColumn(nameof(CartItem.ProductName), "Sản phẩm", 165);
         AddColumn(nameof(CartItem.UnitPrice), "Đơn giá", 90, true);
         AddColumn(nameof(CartItem.Quantity), "SL", 48);
@@ -138,6 +137,11 @@ internal sealed class FormPOS : WorkspaceForm
         pay.Click += async (_, _) => await PayAsync();
         Shown += async (_, _) =>
         {
+            if (selectedBarcode != null)
+            {
+                barcode.Text = selectedBarcode;
+                await ScanAsync();
+            }
             if (phone.Text.Length == 10) await RunAsync(LookupAsync);
             barcode.Focus();
         };
@@ -178,12 +182,12 @@ internal sealed class FormPOS : WorkspaceForm
                 throw new InvalidDataException("Nhập từ 1 đến 3 chữ số, ví dụ 001.");
             using var response = await ApiClientService.Client.GetAsync($"products/barcode/{Uri.EscapeDataString(code)}");
             await RecordEditor.CheckResponse(response);
-            var product = await response.Content.ReadFromJsonAsync<Product>()
+            var product = await response.Content.ReadFromJsonAsync<PosProduct>()
                 ?? throw new InvalidDataException("Không tìm thấy sản phẩm.");
             int index = cart.FindIndex(i => i.ProductId == product.ProductId);
             int quantity = index < 0 ? 1 : cart[index].Quantity + 1;
             if (quantity > product.StockQuantity) throw new InvalidDataException("Không đủ hàng còn hạn.");
-            var item = new CartItem(product.ProductId, product.ProductName, product.Price, product.StockQuantity, quantity);
+            var item = new CartItem(product.ProductId, product.Barcode, product.ProductName, product.Price, product.StockQuantity, quantity);
             if (index < 0) cart.Add(item);
             else cart[index] = item;
             barcode.Clear();

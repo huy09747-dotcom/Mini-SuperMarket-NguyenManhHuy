@@ -37,8 +37,21 @@ foreach ($path in @("products", "categories", "brands", "productbatches")) {
     Test-Endpoint $cashier $path 403
     Test-Endpoint $warehouse $path 200
 }
+foreach ($path in @("pos/products", "pos/receipts")) {
+    Test-Endpoint @{} $path 401
+    Test-Endpoint $admin $path 200
+    Test-Endpoint $cashier $path 200
+    Test-Endpoint $warehouse $path 403
+}
+$receipts = Invoke-RestMethod -Uri "$BaseUrl/pos/receipts" -Headers $cashier
+foreach ($receipt in $receipts) {
+    if ($receipt.details -and $receipt.details.cashier -ne "cashier01") { throw "Unexpected cashier in receipt" }
+    if (!$receipt.details -and $receipt.orderNumber -notmatch '^SD-261211-0(0[1-9]|1[0-5])$') { throw "Unexpected manual order" }
+}
+$catalog = Invoke-RestMethod -Uri "$BaseUrl/pos/products" -Headers $cashier
 $products = Invoke-RestMethod -Uri "$BaseUrl/products" -Headers $warehouse
 if (!$products) { throw "The test needs a product with a barcode." }
+if ($catalog.Count -ne $products.Count) { throw "Incomplete POS catalog" }
 $barcode = [uri]::EscapeDataString($products[0].barcode)
 Test-Endpoint $admin "customers" 200
 Test-Endpoint $cashier "customers" 200
@@ -62,12 +75,17 @@ foreach ($product in $products) {
         if ($batch.productId -eq $product.productId) { $stock += $batch.quantity }
     }
     if ($product.stockQuantity -ne $stock) { throw "Stock mismatch for $shortCode" }
+    $entry = @($catalog | Where-Object { $_.barcode -eq $product.barcode })
+    if ($entry.Count -ne 1 -or $entry[0].productName -ne $product.productName -or
+        $entry[0].price -ne $product.price -or $entry[0].PSObject.Properties["importPrice"]) {
+        throw "Invalid POS catalog entry for $shortCode"
+    }
     if ($product.price -le 0) {
         Test-Endpoint $cashier "products/barcode/$shortCode" 409
         continue
     }
     $item = Invoke-RestMethod -Uri "$BaseUrl/products/barcode/$shortCode" -Headers $cashier
-    if ($item.productId -ne $product.productId -or $item.barcode -ne $product.barcode) {
+    if ($item.stockQuantity -ne $entry[0].stockQuantity -or $item.productId -ne $product.productId -or $item.barcode -ne $product.barcode) {
         throw "Incorrect POS lookup for $shortCode"
     }
 }

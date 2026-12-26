@@ -2,7 +2,7 @@ namespace MiniSupermarket.WinForms;
 
 internal sealed class FormMainShell : Form
 {
-    private enum Screen { POS, Categories, Products, Customers, Reports, Users, Brands, Batches, Orders }
+    private enum Screen { POS, Catalog, Receipts, Categories, Products, Customers, Reports, Users, Brands, Batches, Orders }
 
     private readonly Panel panelSidebar = new() { Name = "panelSidebar", Dock = DockStyle.Left, Width = 230, BackColor = Ui.Sidebar };
     private readonly Panel panelMainContent = new() { Name = "panelMainContent", Dock = DockStyle.Fill };
@@ -123,12 +123,12 @@ internal sealed class FormMainShell : Form
     private static bool Allowed(Screen screen) => SessionManager.CurrentRole switch
     {
         "Admin" => true,
-        "Cashier" => screen is Screen.POS or Screen.Customers,
+        "Cashier" => screen is Screen.POS or Screen.Catalog or Screen.Receipts or Screen.Customers,
         "Warehouse" => screen is Screen.Categories or Screen.Products or Screen.Brands or Screen.Batches,
         _ => false
     };
 
-    private void OpenChildForm(Screen screen)
+    private void OpenChildForm(Screen screen, string? barcode = null)
     {
         // Kiểm tra lại ở cấp hành động, kể cả khi nút đã bị ẩn.
         if (!Allowed(screen))
@@ -139,6 +139,7 @@ internal sealed class FormMainShell : Form
         if (activeForm?.Busy == true || current == screen) return;
         var group = screen switch
         {
+            Screen.Catalog or Screen.Receipts => Screen.POS,
             Screen.Brands or Screen.Batches => Screen.Products,
             Screen.Orders => Screen.Reports,
             _ => screen
@@ -150,6 +151,8 @@ internal sealed class FormMainShell : Form
             Ui.SetButtonColor(pair.Value, pair.Key == group ? Ui.Gold : Ui.Sidebar);
         lblTitle.Text = screen switch
         {
+            Screen.Catalog => "Tra mã sản phẩm",
+            Screen.Receipts => "Xem lại hóa đơn",
             Screen.Brands => "Thương hiệu",
             Screen.Batches => "Lô hàng",
             Screen.Orders => "Hóa đơn",
@@ -157,8 +160,14 @@ internal sealed class FormMainShell : Form
             _ => buttons[screen].Text
         };
         while (tabs.Controls.Count > 0) tabs.Controls[0].Dispose();
-        tabs.Visible = group is Screen.Products or Screen.Reports;
-        if (group == Screen.Products)
+        tabs.Visible = group is Screen.POS or Screen.Products or Screen.Reports;
+        if (group == Screen.POS)
+        {
+            AddTab(Screen.POS, "Giỏ hàng");
+            AddTab(Screen.Catalog, "Tra mã sản phẩm");
+            AddTab(Screen.Receipts, "Xem lại hóa đơn");
+        }
+        else if (group == Screen.Products)
         {
             AddTab(Screen.Products, "Sản phẩm");
             AddTab(Screen.Brands, "Thương hiệu");
@@ -173,13 +182,16 @@ internal sealed class FormMainShell : Form
         void AddTab(Screen target, string text)
         {
             var tab = Ui.Button(text, screen == target ? Ui.Primary : null);
+            tab.Name = "tab" + target;
             tab.Click += (_, _) => OpenChildForm(target);
             tabs.Controls.Add(tab);
         }
 
         activeForm = screen switch
         {
-            Screen.POS => new FormPOS(sale),
+            Screen.POS => new FormPOS(sale, barcode),
+            Screen.Catalog => new FormPosCatalog(code => OpenChildForm(Screen.POS, code)),
+            Screen.Receipts => new FormPosReceipts(),
             Screen.Categories => new FormCategoryManagement(),
             Screen.Products => new FormProductManagement(),
             Screen.Customers => new FormCustomerManagement(),
