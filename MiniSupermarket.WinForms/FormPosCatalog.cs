@@ -11,7 +11,16 @@ internal sealed record PosProduct(int ProductId, string Barcode, string ProductN
 
 internal sealed class FormPosCatalog : PosListForm<PosProduct>
 {
-    public FormPosCatalog(Action<string> select) : base("pos/products", "Tìm tên sản phẩm hoặc mã vạch")
+    private sealed record ProductSnapshot(List<PosProduct> Data);
+
+    private static async Task<List<PosProduct>?> LoadCatalogAsync()
+    {
+        var snapshot = await ApiClientService.Client.GetFromJsonAsync<ProductSnapshot>(
+            "ado-products/disconnected-cache?forPos=true");
+        return snapshot?.Data;
+    }
+
+    public FormPosCatalog(Action<string> select) : base(LoadCatalogAsync, "Tìm tên sản phẩm hoặc mã vạch")
     {
         Column(Grid, nameof(PosProduct.Barcode), "Mã vạch", 90);
         Column(Grid, nameof(PosProduct.ProductName), "Sản phẩm", 300);
@@ -62,6 +71,9 @@ internal abstract class PosListForm<T> : WorkspaceForm where T : class
     protected T? Selected => Grid.CurrentRow?.DataBoundItem as T;
 
     protected PosListForm(string path, string hint)
+        : this(() => ApiClientService.Client.GetFromJsonAsync<List<T>>(path), hint) { }
+
+    protected PosListForm(Func<Task<List<T>?>> fetch, string hint)
     {
         Padding = new Padding(17, 4, 17, 16);
         Grid.Name = "gridLookup";
@@ -77,7 +89,7 @@ internal abstract class PosListForm<T> : WorkspaceForm where T : class
 
         async Task LoadData()
         {
-            rows = await ApiClientService.Client.GetFromJsonAsync<List<T>>(path) ?? [];
+            rows = await fetch() ?? [];
             Filter();
         }
     }

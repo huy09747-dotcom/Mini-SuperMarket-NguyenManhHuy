@@ -2,7 +2,7 @@ namespace MiniSupermarket.WinForms;
 
 internal sealed class FormMainShell : Form
 {
-    private enum Screen { POS, Catalog, Receipts, Categories, Products, Customers, Reports, Users, Brands, Batches, Orders }
+    private enum Screen { POS, Catalog, Receipts, Categories, Products, Customers, Reports, Users, Brands, Batches, Stock, Orders }
 
     private readonly Panel panelSidebar = new() { Name = "panelSidebar", Dock = DockStyle.Left, Width = 230, BackColor = Ui.Sidebar };
     private readonly Panel panelMainContent = new() { Name = "panelMainContent", Dock = DockStyle.Fill };
@@ -124,7 +124,7 @@ internal sealed class FormMainShell : Form
     {
         "Admin" => true,
         "Cashier" => screen is Screen.POS or Screen.Catalog or Screen.Receipts or Screen.Customers,
-        "Warehouse" => screen is Screen.Categories or Screen.Products or Screen.Brands or Screen.Batches,
+        "Warehouse" => screen is Screen.Categories or Screen.Products or Screen.Brands or Screen.Batches or Screen.Stock,
         _ => false
     };
 
@@ -140,7 +140,7 @@ internal sealed class FormMainShell : Form
         var group = screen switch
         {
             Screen.Catalog or Screen.Receipts => Screen.POS,
-            Screen.Brands or Screen.Batches => Screen.Products,
+            Screen.Brands or Screen.Batches or Screen.Stock => Screen.Products,
             Screen.Orders => Screen.Reports,
             _ => screen
         };
@@ -155,6 +155,7 @@ internal sealed class FormMainShell : Form
             Screen.Receipts => "Xem lại hóa đơn",
             Screen.Brands => "Thương hiệu",
             Screen.Batches => "Lô hàng",
+            Screen.Stock => "Kiểm tra tồn kho",
             Screen.Orders => "Hóa đơn",
             Screen.Reports => "Báo cáo doanh thu",
             _ => buttons[screen].Text
@@ -172,6 +173,7 @@ internal sealed class FormMainShell : Form
             AddTab(Screen.Products, "Sản phẩm");
             AddTab(Screen.Brands, "Thương hiệu");
             AddTab(Screen.Batches, "Lô hàng");
+            AddTab(Screen.Stock, "Kiểm tra tồn kho");
         }
         else if (group == Screen.Reports)
         {
@@ -199,6 +201,7 @@ internal sealed class FormMainShell : Form
             Screen.Users => new FormUserManagement(() => DialogResult = DialogResult.Retry),
             Screen.Brands => StoreReports.Brands(),
             Screen.Batches => StoreReports.Batches(),
+            Screen.Stock => new FormStockOverview(),
             Screen.Orders => StoreReports.Orders(),
             _ => throw new ArgumentOutOfRangeException(nameof(screen))
         };

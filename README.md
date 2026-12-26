@@ -1,17 +1,17 @@
 # Siêu thị Mini Snack & Drink 24h
 
-**Buổi 4 · Giao diện WinForms một cửa sổ, bán hàng POS và phân quyền**
+**Buổi 5 · Tiết 2 — Tra mã vạch và kiểm tra tồn kho bằng ADO.NET**
 
 Đề tài **Thiết kế Hệ thống Quản lý Bán lẻ ứng dụng Lập trình Bất đồng bộ trong .NET Core — Siêu thị Mini Snack & Drink 24h**.
 
 Nguyễn Mạnh Huy · MSSV 2124110339 · Lớp CCQ2411E · Lập trình Ứng dụng .NET Core (229162)
 
-Các nhánh `Buoi01`, `Buoi02`, `Buoi03`, `Buoi04` lưu từng buổi thực hành. Buổi 4 kế thừa API, dữ liệu SQL Server, JWT và các màn hình quản lý của Buổi 3.
+Các nhánh `Buoi01`, `Buoi02`, `Buoi03`, `Buoi04`, `Buoi05` lưu từng buổi thực hành. `Buoi05` kế thừa dữ liệu, phân quyền và bố cục WinForms của Buổi 4.
 
 ## Chạy bằng Visual Studio
 
-1. Mở `Mini-SuperMarket-NguyenManhHuy.sln` trên Windows với .NET 9 SDK, Windows Forms, ASP.NET Core và SQL Server LocalDB. Chọn nhánh `Buoi04`.
-2. Dừng bản đang chạy bằng **Shift + F5**. Đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Buổi 4 có ba migration. `ShortenProductBarcodes` đổi mã mẫu thành `001`–`015`, `StorePosReceiptsAndBatchVersion` bổ sung hai cột và `CompleteSampleCustomerAddresses` cập nhật địa chỉ nhận hàng của khách mẫu còn dùng địa chỉ rút gọn. Chạy lại lệnh khi đã cập nhật sẽ không nạp trùng dữ liệu.
+1. Mở `Mini-SuperMarket-NguyenManhHuy.sln` trên Windows với .NET 9 SDK, Windows Forms, ASP.NET Core và SQL Server LocalDB. Chọn nhánh `Buoi05`.
+2. Dừng bản đang chạy bằng **Shift + F5**. Nếu database đã cập nhật đến Buổi 4, chuyển sang bước 3. Khi cài mới hoặc còn thiếu migration, đặt `MiniSupermarket.API` làm Startup Project, mở **Tools → NuGet Package Manager → Package Manager Console**, chọn Default project là `MiniSupermarket.API` rồi chạy `Update-Database`. Buổi 4 có ba migration. `ShortenProductBarcodes` đổi mã mẫu thành `001`–`015`, `StorePosReceiptsAndBatchVersion` bổ sung hai cột và `CompleteSampleCustomerAddresses` cập nhật địa chỉ nhận hàng của khách mẫu còn dùng địa chỉ rút gọn. Chạy lại lệnh khi đã cập nhật sẽ không nạp trùng dữ liệu.
 3. Chọn profile **https** cho API. Trong **Solution → Properties → Startup Project → Multiple startup projects**, đặt cả `MiniSupermarket.API` và `MiniSupermarket.WinForms` thành **Start**, đặt API trước WinForms. Bấm **Apply → OK → F5**.
 4. Chờ API sẵn sàng ở [Swagger](https://localhost:7213/swagger) rồi đăng nhập WinForms. Nếu API vừa khởi động lại, đăng nhập lại để nhận JWT mới.
 
@@ -27,6 +27,42 @@ Cửa sổ thứ hai chạy WinForms.
 dotnet run --project MiniSupermarket.WinForms
 ```
 
+## Buổi 5 · Tiết 2 — Thử bốn API ADO.NET
+
+Tiết 2 dùng chung `DefaultConnection` với Buổi 4. Tệp [AdoProductController.cs](MiniSupermarket.API/Controllers/AdoProductController.cs) truy vấn trực tiếp SQL Server qua `Microsoft.Data.SqlClient`. Tiết 1 nằm trong project Console riêng.
+
+### Trên WinForms
+
+- **Cashier hoặc Admin** mở **Bán hàng POS → Tra mã sản phẩm**. Khi mở tab hoặc bấm **Tải lại**, ứng dụng tải danh sách một lần. Gõ `khoai tay` hoặc `001` để lọc ngay trong bộ nhớ. Chọn **Thêm vào giỏ**, sau đó nhập `1` ở giỏ hàng và nhấn **Enter**. Mỗi lần thêm đều tra lại giá và số lượng còn bán được. Nếu lô còn hạn và đủ hàng, hai lần nhập được gộp thành một dòng số lượng 2.
+- **Warehouse hoặc Admin** mở **Sản phẩm → Kiểm tra tồn kho**. Nhập `50` rồi bấm **Xem kết quả** hoặc **Enter**. Bên trái liệt kê sản phẩm có tồn kho từ 0 đến 50, tính cả lô hết hạn. Bên phải đếm số mã sản phẩm từng nhóm trên toàn kho. Thử đổi ngưỡng về `0` để xem hàng đã hết. Số mã theo nhóm vẫn tính trên toàn bộ sản phẩm.
+
+### Trên Swagger
+
+Đăng nhập bằng `POST /api/auth/login`, dán giá trị `token` vào **Authorize** rồi mở nhóm **AdoProduct**. Dùng `admin01` để thử được cả bốn API.
+
+| GET | Vai trò | Kết quả |
+| --- | --- | --- |
+| `/api/ado-products/barcode/893456789001` | Admin, Cashier | `SqlDataReader` đọc một sản phẩm. Với dữ liệu mẫu, nhận 200 và mã `001`. Thử `999999999999` để nhận 404, `1a` để nhận 400. |
+| `/api/ado-products/disconnected-cache` | Admin, Cashier | `totalLoaded`, thời điểm `cachedAt` và danh sách `data`. Mỗi yêu cầu tải một bản mới. |
+| `/api/ado-products/filter-stock?minStock=50` | Admin, Warehouse | Bài 2.1 dùng `SqlDataReader` với `StockQuantity <= @MinStock`. Ngưỡng mặc định là 50. Giá trị âm trả 400. |
+| `/api/ado-products/count-by-category` | Admin, Warehouse | Bài 2.2 dùng `GROUP BY` và `DataTable`, trả `categoryId`, `categoryName`, `total` cho từng nhóm có sản phẩm. |
+
+Trong **Development**, `appsettings.Development.json` ánh xạ riêng mã ví dụ `893456789001` sang `001` để thử đúng đường dẫn trong giáo trình. Dữ liệu gốc và ô nhập WinForms vẫn dùng mã ngắn. Các mã `1`, `01`, `001` cùng trả về sản phẩm `001`.
+
+Hai API đầu trả tồn kho thực tế cho Admin theo mặc định. WinForms gửi `forPos=true` để chỉ cộng lô đã sản xuất và chưa hết hạn. API luôn áp dụng quy tắc này cho Cashier, kể cả khi truyền `forPos=false`. Sản phẩm chờ giá bị chặn khi thêm vào giỏ. Chưa đăng nhập nhận 401, sai vai trò nhận 403.
+
+Khi đọc bằng `SqlDataReader`, kết nối mở trong lúc duyệt các dòng. Với `SqlDataAdapter.Fill(table)`, kết nối ban đầu đang đóng nên adapter tự mở, nạp dữ liệu vào RAM rồi đóng lại. Controller giải phóng kết nối trước khi duyệt `DataTable`. Việc lọc danh sách đã tải tại POS không cần gọi API, còn thao tác thêm vào giỏ và thanh toán vẫn cần kết nối.
+
+### Kiểm tra tự động
+
+Giữ API chạy bằng profile **https** trong Development. Từ thư mục solution, chạy lệnh sau với bộ tài khoản mẫu và sản phẩm `001`.
+
+```powershell
+.\tests\Test-Buoi05-Tiet2.ps1
+```
+
+Script so sánh kết quả ADO.NET với dữ liệu kho và POS hiện có, kiểm tra phân quyền, mã lỗi, ngưỡng lọc và tổng theo nhóm. Cuối cùng script đo 20 lượt tra mã sau khi API đã chạy ổn định. Thời gian gồm cả yêu cầu HTTPS trên localhost và đọc JSON. Script không thanh toán hay sửa dữ liệu kinh doanh.
+
 ## Tài khoản thực hành và phân quyền
 
 Mật khẩu ban đầu của cả 15 tài khoản là `123456`. Chỉ dùng bộ tài khoản này trong môi trường thực hành **Development**. Dùng `admin01` và `cashier01` thay cho các tên đăng nhập cũ của Buổi 3.
@@ -41,6 +77,7 @@ Mật khẩu ban đầu của cả 15 tài khoản là `123456`. Chỉ dùng b�
 | --- | --- | --- | --- |
 | Xem, tìm, thêm và sửa danh mục, thương hiệu, sản phẩm và lô hàng | Có | Không | Có |
 | Đặt giá bán hoặc xóa danh mục, thương hiệu, sản phẩm, lô hàng | Có | Không | Không |
+| Lọc tồn kho và đếm số mặt hàng theo nhóm | Có | Không | Có |
 | Tra mã sản phẩm và thanh toán tại POS | Có | Có | Không |
 | Xem lại hóa đơn tại POS | Tất cả | Hóa đơn của mình và 15 hóa đơn mẫu | Không |
 | Tra cứu, thêm và sửa tên, số điện thoại, địa chỉ khách hàng | Có | Có | Không |
@@ -61,6 +98,7 @@ Sản phẩm do thủ kho tạo có trạng thái **Chờ giá**. Admin vào **S
 | Form con | Chức năng |
 | --- | --- |
 | `FormPOS` | Nhập hoặc quét mã, gộp sản phẩm trùng, điều chỉnh số lượng, tra khách, tính tiền thừa, thanh toán F9 và hủy giỏ |
+| `FormStockOverview` | Xem mặt hàng có tồn kho thấp và số mã sản phẩm theo nhóm |
 | `FormCategoryManagement` | Quản lý và tìm kiếm danh mục |
 | `FormProductManagement` | Tìm theo tên, mã vạch hoặc hãng, lọc nhóm, đặt giá với quyền Admin và xem tồn kho |
 | `FormCustomerManagement` | Tìm theo tên hoặc điện thoại, quản lý thông tin và điểm thành viên |
@@ -72,7 +110,7 @@ Sản phẩm do thủ kho tạo có trạng thái **Chờ giá**. Admin vào **S
 
 ## Lưu dữ liệu với đúng 6 bảng nghiệp vụ
 
-API dùng EF Core 9 trên `(localdb)\MSSQLLocalDB`, database `NguyenManhHuyMiniSupermarketDb`, Windows Authentication. Chuỗi kết nối nằm trong `MiniSupermarket.API/appsettings.json`. Buổi 4 giữ nguyên 6 bảng nghiệp vụ.
+API dùng ADO.NET và EF Core 9 trên `(localdb)\MSSQLLocalDB`, database `NguyenManhHuyMiniSupermarketDb`, Windows Authentication. Chuỗi kết nối nằm trong `MiniSupermarket.API/appsettings.json`. Tiết 2 giữ nguyên 6 bảng nghiệp vụ của Buổi 4 và không thêm migration.
 
 | Bảng | Dữ liệu |
 | --- | --- |
@@ -111,7 +149,7 @@ dotnet run --project MiniSupermarket.API --launch-profile https -- --ImportLegac
 1. Đăng nhập `cashier01`, mở **Bán hàng POS → Tra mã sản phẩm**. Tìm theo tên (có thể gõ `khoai tay`) hoặc mã như `001`. Chọn món rồi nhấn **Enter**, nhấp đúp hoặc bấm **Thêm vào giỏ**. Giỏ hiển thị mã vạch đủ 3 chữ số. Món chưa có giá hoặc hết hàng còn hạn không thể thêm.
 2. Trong **Giỏ hàng**, nhập tiền khách đưa. Chuyển qua **Xem lại hóa đơn** rồi quay về **Giỏ hàng** để kiểm tra tiền và sản phẩm vẫn còn.
 3. Tìm hóa đơn theo mã, ngày hoặc tên món. Chọn một dòng để xem chi tiết nếu đã lưu. Các hóa đơn mẫu ngày 11/12/2026 chỉ có tổng tiền. Sau khi bán, kiểm tra hóa đơn POS bằng tài khoản đã bán, sau đó đăng nhập thu ngân khác để kiểm tra hóa đơn được ẩn.
-4. API `GET /api/pos/products` cung cấp tên, mã, giá bán và lượng hàng có thể bán. `GET /api/pos/receipts` lọc theo người đăng nhập. Hai API chỉ đọc, dành cho Admin và Cashier. Chức năng quản lý hóa đơn và báo cáo vẫn dành riêng cho Admin.
+4. WinForms lấy danh sách qua `GET /api/ado-products/disconnected-cache?forPos=true`. API cũ `GET /api/pos/products` vẫn dùng được để đối chiếu. `GET /api/pos/receipts` lọc theo người đăng nhập. Các API này chỉ đọc, dành cho Admin và Cashier. Chức năng quản lý hóa đơn và báo cáo vẫn dành riêng cho Admin.
 
 ### Bán hàng và xem báo cáo
 

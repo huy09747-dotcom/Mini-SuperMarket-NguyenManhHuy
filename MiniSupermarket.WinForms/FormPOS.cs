@@ -180,7 +180,7 @@ internal sealed class FormPOS : WorkspaceForm
         {
             if (code.Length > 3 || !code.All(char.IsAsciiDigit))
                 throw new InvalidDataException("Nhập từ 1 đến 3 chữ số, ví dụ 001.");
-            using var response = await ApiClientService.Client.GetAsync($"products/barcode/{Uri.EscapeDataString(code)}");
+            using var response = await ApiClientService.Client.GetAsync($"ado-products/barcode/{Uri.EscapeDataString(code)}?forPos=true");
             await RecordEditor.CheckResponse(response);
             var product = await response.Content.ReadFromJsonAsync<PosProduct>()
                 ?? throw new InvalidDataException("Không tìm thấy sản phẩm.");
